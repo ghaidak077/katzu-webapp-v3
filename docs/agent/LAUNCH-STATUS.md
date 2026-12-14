@@ -171,3 +171,20 @@ email draft, no sales page needed.
 Verified locally: 4 claim tests (`tests/paymentClaim.test.ts`), 176 worker/price tests, `tsc`, the site
 build, `check:launch`, docs budget, i18n coverage, `appmap` guards. **Not verified:** a real claim with a
 real Google session and a real Sham Cash transfer, and a browser look at the new card.
+
+### Sham Cash deploy — 2026-12-14, owner approved
+
+| Asset | Recorded id | Rollback |
+| --- | --- | --- |
+| Worker `katzu-test` | **`d4c7aca5-2a43-426a-9479-0b8365a62d9d`** | `npx wrangler rollback 8887ff55-f125-48d8-9011-2a339a9c93a4` |
+| Site (Pages `katzu-landing`) | deployment **`35eb23b7`** | Pages → Deployments → the previous one |
+| App (Pages `katzu-webapp-v3`) | deployment **`3b44c432`** | Pages → Deployments → `b274d746` |
+
+Probed live: `/pricing` answers `pay.shamCash` with the wallet and no holder name · `POST /payment/claim`
+and `GET /payment/claims` without a token → `401 {"error":"unauthenticated","code":"UNAUTHENTICATED"}` ·
+`website.katzuai.com/pricing` 200, carries the wallet and no holder name · the QR file answers 200
+`image/jpeg`, 84,505 B · `katzuai.com` 200 and the live chunk `assets/PaywallScreen-4g9Bp9wz.js` carries
+`/payment/claim` and `/payment/claims`.
+
+**Not verified:** a real claim from a signed-in phone, a real Sham Cash transfer, and a look at the new
+card in a browser — the card's layout is checked by types only.
