@@ -32,7 +32,11 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const STRINGS_FILE = join(ROOT, 'src/lib/i18n/strings.ts');
+const FILES = {
+  ar: join(ROOT, 'src/lib/i18n/strings/ar.ts'),
+  en: join(ROOT, 'src/lib/i18n/strings/en.ts'),
+  id: join(ROOT, 'src/lib/i18n/strings/id.ts'),
+};
 const OUT_DIR = join(ROOT, 'i18n-worksheets');
 const SCAN_DIRS = ['src/features', 'src/app', 'src/components'];
 
@@ -145,6 +149,16 @@ function tableRange(source, name) {
       index += 1;
       continue;
     }
+    if (source.startsWith('/*', index)) {
+      const end = source.indexOf('*/', index);
+      index = end === -1 ? source.length : end + 2;
+      continue;
+    }
+    if (source.startsWith('//', index)) {
+      const end = source.indexOf('\n', index);
+      index = end === -1 ? source.length : end + 1;
+      continue;
+    }
     if (char === "'" || char === '"' || char === '`') {
       inString = char;
       index += 1;
@@ -166,7 +180,7 @@ function tableRange(source, name) {
  */
 function parseTable(source, name) {
   const range = tableRange(source, name);
-  if (!range) throw new Error(`Could not find the ${name} table in strings.ts`);
+  if (!range) throw new Error(`Could not find the ${name} table in its strings file`);
   const entries = new Map();
   let index = 0;
   const body = range.body;
@@ -213,10 +227,10 @@ function parseTable(source, name) {
 }
 
 const load = () => {
-  const source = readFileSync(STRINGS_FILE, 'utf8');
+  const sources = Object.fromEntries(LANGS.map((lang) => [lang, readFileSync(FILES[lang], 'utf8')]));
   return {
-    source,
-    tables: Object.fromEntries(LANGS.map((lang) => [lang, parseTable(source, TABLE_NAMES[lang])])),
+    sources,
+    tables: Object.fromEntries(LANGS.map((lang) => [lang, parseTable(sources[lang], TABLE_NAMES[lang])])),
   };
 };
 
@@ -345,7 +359,7 @@ function applySheet(path) {
     throw new Error('A worksheet needs the columns key, english, indonesian — export one first.');
   }
 
-  const { source, tables } = load();
+  const { sources, tables } = load();
   /** valueStart/End → replacement, applied right-to-left so offsets stay valid. */
   const edits = [];
   const unknown = [];
@@ -365,19 +379,25 @@ function applySheet(path) {
       }
       if (next === entry.value) continue;
       if (!next.trim()) continue; // an empty cell means "not reviewed", not "delete"
-      edits.push({ start: entry.valueStart, end: entry.valueEnd, text: quote(next) });
+      edits.push({ lang, start: entry.valueStart, end: entry.valueEnd, text: quote(next) });
       changed.push(`${lang}:${key}`);
     }
   }
   if (!edits.length) {
-    console.log('Nothing to apply: every reviewed cell already matches strings.ts.');
+    console.log('Nothing to apply: every reviewed cell already matches strings/*.ts.');
     return;
   }
-  let output = source;
-  for (const edit of edits.sort((a, b) => b.start - a.start)) {
-    output = output.slice(0, edit.start) + edit.text + output.slice(edit.end);
+  const byLang = { en: [], id: [] };
+  for (const edit of edits) byLang[edit.lang].push(edit);
+  for (const lang of ['en', 'id']) {
+    const langEdits = byLang[lang];
+    if (!langEdits.length) continue;
+    let output = sources[lang];
+    for (const edit of langEdits.sort((a, b) => b.start - a.start)) {
+      output = output.slice(0, edit.start) + edit.text + output.slice(edit.end);
+    }
+    writeFileSync(FILES[lang], output, 'utf8');
   }
-  writeFileSync(STRINGS_FILE, output, 'utf8');
   console.log(`Applied ${edits.length} value(s): ${changed.slice(0, 8).join(', ')}${changed.length > 8 ? ', …' : ''}`);
   if (unknown.length) {
     console.log(`Skipped ${unknown.length} cell(s) whose key does not exist: ${unknown.slice(0, 5).join(', ')}`);
