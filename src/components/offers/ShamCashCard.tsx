@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { GlassCard } from '@/components/glass/GlassCard';
-import { GlassButton } from '@/components/glass/GlassButton';
+import { Button } from '@/components/ui/Button';
 import { haptic } from '@/lib/utils/haptics';
 import { useLanguage } from '@/lib/i18n/LanguageProvider';
 import { getPaymentClaims, submitPaymentClaim } from '@/lib/api/paymentClaims';
@@ -123,23 +123,32 @@ export const ShamCashCard: React.FC<ShamCashCardProps> = ({
             height={174}
             loading="lazy"
             decoding="async"
-            className="h-[174px] w-[132px] shrink-0 rounded-xl bg-white"
+            className="shrink-0 rounded-xl bg-white"
+            // A QR only scans at a real pixel size; the size is not a design token.
+            style={{ width: 132, height: 174 }}
           />
         ) : null}
         <div className="min-w-0">
           {amount ? (
             <p className="kz-ar-caption font-bold text-primary">
-              {t('paywall.shamAmount', { amount })}
+              {/* The amount is its own direction: inside an Arabic sentence "$49.99"
+                  otherwise renders as "49.99$" and reads like a different number. */}
+              {t('paywall.shamAmount', { amount: '' }).trim()}{' '}
+              <span dir="ltr" className="inline-block">
+                {amount}
+              </span>
             </p>
           ) : null}
           <p className="kz-ar-micro mt-2 text-kz-inkFaint">{t('paywall.shamAddress')}</p>
           <p dir="ltr" className="select-all break-all font-mono text-micro text-kz-ink">
             {pay.walletId}
           </p>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={copyAddress}
-            className="mt-2 flex min-h-touch items-center gap-1.5 rounded-xl border border-white/10 px-2.5 py-1 text-micro font-arabic text-kz-inkDim"
+            className="mt-2"
           >
             {copied ? (
               <Check className="h-3.5 w-3.5 text-status-success" aria-hidden />
@@ -147,7 +156,7 @@ export const ShamCashCard: React.FC<ShamCashCardProps> = ({
               <Copy className="h-3.5 w-3.5" aria-hidden />
             )}
             <span>{copied ? t('paywall.shamCopied') : t('paywall.shamCopy')}</span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -217,24 +226,26 @@ export const ShamCashCard: React.FC<ShamCashCardProps> = ({
                 {t(errorKey)}
               </p>
             ) : null}
-            <button
+            <Button
               type="submit"
+              variant="primary"
+              fullWidth
+              isLoading={sending}
               disabled={sending || !transactionId.trim()}
-              className="flex min-h-touch w-full items-center justify-center rounded-2xl bg-fill px-3 py-2 text-center font-arabic text-xs font-bold text-on-fill disabled:opacity-50"
             >
               {sending ? t('paywall.shamSending') : t('paywall.shamSend')}
-            </button>
+            </Button>
           </form>
         )}
       </div>
 
       <div className="mt-3 flex flex-col gap-2">
-        <GlassButton onClick={onHaveCode}>
+        <Button variant="secondary" fullWidth onClick={onHaveCode}>
           <span>{t('paywall.haveCode')}</span>
-        </GlassButton>
-        <GlassButton onClick={onLater}>
+        </Button>
+        <Button variant="quiet" fullWidth onClick={onLater}>
           <span>{t('paywall.later')}</span>
-        </GlassButton>
+        </Button>
       </div>
     </GlassCard>
   );

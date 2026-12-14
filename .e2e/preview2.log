@@ -1,0 +1,6 @@
+[31merror when starting preview server:
+Error: Port 4173 is already in use
+    at Server.onError (file:///C:/Users/Lenovo/Desktop/vc/k1/katzu/node_modules/vite/dist/node/chunks/dep-Dm0c1Wj2.js:25119:18)
+    at Server.emit (node:events:508:28)
+    at emitErrorNT (node:net:1984:8)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21)[39m

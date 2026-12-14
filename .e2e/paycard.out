@@ -1,0 +1,17 @@
+{
+  "url": "http://127.0.0.1:4173/paywall",
+  "cards": 1,
+  "qr": 1,
+  "txn": 1,
+  "wallet": 1,
+  "holder": 0,
+  "hasAmount": true,
+  "hasClaim": true,
+  "failures": [
+    "console: Access to fetch at 'https://katzu-test.ghaidakalosh008.workers.dev/scenarios' from origin 'http://127.0.0.1:4173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "console: Failed to load resource: net::ERR_FAILED",
+    "console: Access to fetch at 'https://katzu-test.ghaidakalosh008.workers.dev/vocabulary' from origin 'http://127.0.0.1:4173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "console: Failed to load resource: net::ERR_FAILED",
+    "console: Access to fetch at 'https://katzu-test.ghaidakalosh008.workers.dev/grammar' from origin 'http://127.0.0.1:4173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+  ]
+}
