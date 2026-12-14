@@ -93,6 +93,12 @@ test.describe('the front door in English and Indonesian', () => {
 });
 
 test('the switch itself changes language, persists, and returns to RTL', async ({ page }) => {
+  // Force an Arabic device so the app opens in Arabic first, regardless of the
+  // test machine's locale (coverage is finished now, so detection follows it).
+  await page.addInitScript(() => {
+    Object.defineProperty(window.navigator, 'languages', { value: ['ar-EG', 'ar'], configurable: true });
+    Object.defineProperty(window.navigator, 'language', { value: 'ar-EG', configurable: true });
+  });
   await page.goto('/welcome');
   await expect(page.locator('#root')).not.toBeEmpty({ timeout: 30_000 });
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
