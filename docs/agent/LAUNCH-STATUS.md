@@ -188,3 +188,8 @@ and `GET /payment/claims` without a token → `401 {"error":"unauthenticated","c
 
 **Not verified:** a real claim from a signed-in phone, a real Sham Cash transfer, and a look at the new
 card in a browser — the card's layout is checked by types only.
+
+App redeploy, 2026-12-14: Pages `katzu-webapp-v3` deployment **`062d9fff`**, bundle `assets/index-DmeoM_1v.js`,
+paywall chunk `assets/PaywallScreen-CCQm0Yte.js` (carries `/payment/claim` and `/payment/claims`). Worker
+`d4c7aca5` and site `35eb23b7` are unchanged. The card now uses the shared Button, keeps the price
+left-to-right (`$49.99`), and sizes the QR with a style rather than an arbitrary class.
