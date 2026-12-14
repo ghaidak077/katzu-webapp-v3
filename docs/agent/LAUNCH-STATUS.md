@@ -138,4 +138,19 @@ The `--e2e` run leaves `dist` built with the e2e placeholder worker origin. Rebu
 
 Live read-only probes this pass: `/health` `status:healthy, ready:true, d1:ok, kv:ok,
 roleplay_prompt_version:12` · `katzuai.com` 200 · `katzu-webapp-v3.pages.dev` 200 ·
-`/sitemap.xml` 200 · `/push-sw.js` 200.
+`/sitemap.json` 200 · `/push-sw.js` 200.
+
+### Deploy — 2026-12-14, owner approved
+
+| Asset | Recorded id | Rollback |
+| --- | --- | --- |
+| Worker `katzu-test` | **`8887ff55-f125-48d8-9011-2a339a9c93a4`** (cron `47 4 * * *` + `17 * * * *` live) | `npx wrangler rollback 52db1ba5-7843-42ac-827a-6c47ffea0b92` |
+| App (Pages `katzu-webapp-v3`) | deployment **`b274d746`**, bundle `assets/index-B3sUwswi.js` (same bundle as `1e076714`: the client did not change in this pass) | Pages → Deployments → the previous deployment |
+
+Probed live after the deploy: `/health` healthy (d1+kv ok, prompt v12) · `POST /push/status` with no
+token → `401 {"error":"unauthenticated","code":"UNAUTHENTICATED"}` · `POST /check-status` with a dead
+token → `401 {"error":"invalid_id_token","code":"UNAUTHENTICATED","active":false}` · CORS preflight from
+`https://katzuai.com` → 200 · `katzuai.com` and `katzu-webapp-v3.pages.dev` home → 200.
+
+**Not verified:** the JSON 500 guard under a real crash (the gate pins it by unit test only), an actual
+reminder arriving on a phone, and a real Google sign-in.
