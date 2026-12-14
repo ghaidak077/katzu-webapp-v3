@@ -171,8 +171,11 @@ SALES_ORIGIN = "https://katzu-sales.pages.dev"
 # for a code it just generated. Empty means the copied message carries the code
 # only: the dashboard is served from the worker origin and will not invent an app
 # host from it (A6). The app build calls the same value VITE_PUBLIC_APP_URL and
-# either name is read here.
-PUBLIC_APP_URL = ""
+# either name is read here. It is set to the live app host so the message the
+# owner sends a buyer with a code carries a working redeem link
+# (https://katzuai.com/subscription?code=XXXX). The app's own build reads the same
+# host from `.env.production`, so the two cannot disagree.
+PUBLIC_APP_URL = "https://katzuai.com"
 # Prices are NOT set here. Every amount — including the crypto checkout — reads
 # `pricing.config.json`, so an env var can never outlive a price change. See
 # the comment at the top of `cloudflare-crypto.js`.

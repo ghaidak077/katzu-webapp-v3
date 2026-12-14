@@ -108,6 +108,10 @@ for (const file of shippedFiles) {
     // Skip comment-only lines: a comment explaining the placeholder is not a
     // shipped string. A trailing comment on a code line is still caught.
     if (trimmed.startsWith('*') || trimmed.startsWith('//') || trimmed.startsWith('/*')) return;
+    // The token's own definition is not a placeholder a learner can see: it is
+    // the string every check greps for, and removing it would leave the checks
+    // with no token to look for.
+    if (/OWNER_FILL\s*=\s*'\{\{OWNER_FILL\}\}'/.test(line)) return;
     if (PLACEHOLDER_TOKEN.test(line)) {
       placeholders.push({ file: relative(root, file), line: index + 1, text: trimmed.slice(0, 120) });
     }
@@ -119,7 +123,32 @@ for (const file of shippedFiles) {
 // does the share image in `index.html` — which resolves, but a social crawler
 // wants absolute. It is owner-only (the domain is not the agent's to choose), so
 // it is counted alongside the legal fields and fails the strict gate the same way.
-const appUrl = String(process.env.VITE_PUBLIC_APP_URL || '').trim();
+/**
+ * The origin the production build actually uses, read from the process first and
+ * from `.env.production` second.
+ *
+ * The app build loads `.env.production`, so that file — not the shell — is where
+ * the real value lives on a normal deploy. Reporting "NOT set" while the build
+ * sets it turned a true gate into a permanent red light: the check must measure
+ * the same value the build does, or it measures nothing.
+ */
+function readEnvFileOrigin() {
+  for (const name of ['.env.production', '.env.local', '.env']) {
+    let text;
+    try {
+      text = readFileSync(join(root, name), 'utf8');
+    } catch {
+      continue;
+    }
+    for (const line of text.split(/\r?\n/)) {
+      const match = line.match(/^\s*VITE_PUBLIC_APP_URL\s*=\s*"?([^"#]*)"?\s*$/);
+      if (match && match[1].trim()) return match[1].trim();
+    }
+  }
+  return '';
+}
+
+const appUrl = String(process.env.VITE_PUBLIC_APP_URL || '').trim() || readEnvFileOrigin();
 const blockers = [...outstanding];
 if (placeholders.length) blockers.push('{{placeholders}}');
 if (!appUrl) blockers.push('VITE_PUBLIC_APP_URL');

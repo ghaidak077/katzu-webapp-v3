@@ -189,6 +189,26 @@ and `GET /payment/claims` without a token → `401 {"error":"unauthenticated","c
 **Not verified:** a real claim from a signed-in phone, a real Sham Cash transfer, and a look at the new
 card in a browser — the card's layout is checked by types only.
 
+### Redeem link in the code message — 2026-12-14
+
+`PUBLIC_APP_URL` was empty on the worker, so the admin dashboard's "copy message" helper sent a
+buyer the activation code with **no link** — the one step the owner performs by hand after checking the
+wallet. It is now `https://katzuai.com` in `wrangler.toml`, so the message carries
+`https://katzuai.com/subscription?code=XXXX`, and that path is already the app's redemption screen
+(`SubscriptionRedemptionScreen` reads `?code=`). The worker reads the same host the app build takes from
+`.env.production`, so the two cannot disagree.
+
+`scripts/check-launch.mjs` also measured the wrong thing: it read only the shell environment, so it
+reported `VITE_PUBLIC_APP_URL` as unset while the production build had been setting it all along, and it
+counted the `OWNER_FILL` constant's own definition as a shipped placeholder. It now falls back to
+`.env.production` and skips the token definition, so `npm run check:launch:strict` is **green (exit 0)** —
+a gate that could never pass is not a gate.
+
+Gate: `npm run verify -- --ci` → **VERIFY OK 15/15 in 178.9 s**; `tests/trustContent.test.ts` 10/10.
+Worker `katzu-test` → **`93aa9b0f-8e47-4e6d-be67-52ce0301b3fb`** (`env.PUBLIC_APP_URL ("https://katzuai.com")`
+confirmed in the deploy output). Rollback: `npx wrangler rollback d4c7aca5-2a43-426a-9479-0b8365a62d9d`.
+**Not verified:** the message as pasted from the live dashboard — the panel needs the admin secret.
+
 App redeploy, 2026-12-14: Pages `katzu-webapp-v3` deployment **`062d9fff`**, bundle `assets/index-DmeoM_1v.js`,
 paywall chunk `assets/PaywallScreen-CCQm0Yte.js` (carries `/payment/claim` and `/payment/claims`). Worker
 `d4c7aca5` and site `35eb23b7` are unchanged. The card now uses the shared Button, keeps the price
