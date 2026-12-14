@@ -55,6 +55,31 @@ export const REFUND_PLAN_IDS = Array.isArray(pricingConfig.refundPlanIds)
   ? pricingConfig.refundPlanIds.map(String)
   : [];
 export const ACTIVATION_HOURS = Number(pricingConfig.activationHours) || 12;
+
+/**
+ * The one manual payment route, shaped for both the site and `GET /pricing`.
+ *
+ * WHY IT LIVES IN THE CONFIG
+ * The wallet address and the holder's name are facts the owner can change
+ * without a code change, and a second copy in a page or a component would be a
+ * second address a learner could pay into. `null` means the route is switched
+ * off, and then no surface shows a QR code at all.
+ */
+export const SHAM_CASH = (() => {
+  const raw = pricingConfig.shamCash || {};
+  const walletId = String(raw.walletId || '').trim();
+  if (raw.enabled !== true || !walletId) return null;
+  return {
+    method: 'sham_cash',
+    walletId,
+    qrPath: String(raw.qrPath || '').trim(),
+    supportEmail: String(raw.supportEmail || '').trim(),
+    activationHours: ACTIVATION_HOURS,
+    // A person matches the transfer to the code, so nothing activates at the
+    // moment of payment. Said out loud on every surface that shows the wallet.
+    manual: true,
+  };
+})();
 // The name is historical: the allowance is paid ONCE per account, never monthly.
 // `MAX_FREE_AI_SESSIONS` in cloudflare-unified-worker.js counts every row in
 // `trial_quota_ledger` for the account with no period filter, and nothing in the
@@ -100,6 +125,7 @@ export function catalogueFor({ group = 'standard' } = {}) {
     refundPlanIds: REFUND_PLAN_IDS,
     activationHours: ACTIVATION_HOURS,
     freeLessonsPerMonth: FREE_LESSONS_PER_MONTH,
+    pay: { shamCash: SHAM_CASH },
     unproven: true,
     prices: rows,
   };

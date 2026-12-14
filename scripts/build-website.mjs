@@ -47,9 +47,9 @@ import {
   ACTIVATION_HOURS,
   FREE_LESSONS_PER_MONTH,
   PRICING,
-  PLAN_ORDER_MAILTO,
   helpPage,
 } from './site-content.mjs';
+import { pricingPickerScript } from './site-pricing.mjs';
 import {
   REF_SCRIPT,
   affiliateCaptureScript,
@@ -137,33 +137,6 @@ function backgroundHtml() {
  * the one order button's mailto from the same table the cards were built from.
  * A href swap cannot disagree with a price, because there is no second copy.
  */
-function pricingPickerScript() {
-  const map = JSON.stringify(PLAN_ORDER_MAILTO).replace(/</g, '\\u003c');
-  return `<script>
-(() => {
-  const order = ${map};
-  const cta = document.querySelector('[data-pay-cta]');
-  const picks = [...document.querySelectorAll('[data-pick]')];
-  const pick = (id) => {
-    picks.forEach((b) => {
-      const on = b.dataset.pick === id;
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      b.closest('.plan')?.classList.toggle('sel', on);
-    });
-    if (cta && order[id]) cta.setAttribute('href', order[id]);
-  };
-  picks.forEach((b) =>
-    b.addEventListener('click', () => {
-      pick(b.dataset.pick);
-      document.getElementById('pay')?.scrollIntoView({
-        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-        block: 'start',
-      });
-    }),
-  );
-})();
-</script>`;
-}
 
 /* ------------------------------------------------------------------ */
 /* / — the design template, with its numbers filled from config        */

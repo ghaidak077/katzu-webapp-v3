@@ -137,7 +137,7 @@ import { ensureContentColumns } from "./cloudflare-content-schema.js";
 import { handlePushRoutes, sendDueReminders } from "./cloudflare-push.js";
 import { analyticsAccountHandle } from "./cloudflare-analytics.js";
 import { mockExamBrief, mockExamInstructionForPart } from "./cloudflare-mock-exam.js";
-import { PLANS, decideMockAccess, mockDebriefAccess, catalogueFor, isRegionMismatch, regionGroupFromRequest } from "./cloudflare-pricing.js";
+import { PLANS, PLAN_BY_ID, ACTIVATION_HOURS, SHAM_CASH, decideMockAccess, mockDebriefAccess, catalogueFor, isRegionMismatch, regionGroupFromRequest } from "./cloudflare-pricing.js";
 import { dailyKey, processDailySync, readAuthoritativeDaily, overlayStatsWithDaily } from "./cloudflare-daily.js";
 import {
   decideCodeAttempt,
@@ -609,6 +609,25 @@ async function ensureLedgerTables(env) {
         window_start INTEGER NOT NULL,
         count INTEGER NOT NULL
       )`),
+      // Manual Sham Cash claims. A learner says "I paid, here is the transfer
+      // number" from inside the app; one person matches it to the wallet and
+      // sends a code. Kept in its own table, not only in the activity log, so a
+      // claim outlives the retention window a funnel event is allowed.
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS payment_claims (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        email TEXT,
+        plan TEXT NOT NULL,
+        months INTEGER NOT NULL,
+        amount_cents INTEGER NOT NULL,
+        currency TEXT NOT NULL,
+        method TEXT NOT NULL,
+        transaction_id TEXT NOT NULL,
+        payer_name TEXT,
+        status TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      )`),
+      env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_payment_claims_user ON payment_claims (user_id, created_at)`),
       // Progress-sync concurrency guard (launch-gate 1.5): one monotonic
       // revision AND the authoritative merged payload per user. KV has no
       // compare-and-swap, so a KV-only read-merge-write lets racing devices
@@ -2261,6 +2280,15 @@ async function handleRequest(request, env, ctx) {
       if (url.pathname === "/check-status" && request.method === "POST") {
         return await handleCheckStatus(request, env, cors);
       }
+      // The manual Sham Cash route, inside the app: the learner pays from the
+      // wallet app, then reports the transfer number here. Nothing leaves the
+      // app to do it, and a claim is durable until a person answers it.
+      if (url.pathname === "/payment/claim" && request.method === "POST") {
+        return await handlePaymentClaim(request, env, cors);
+      }
+      if (url.pathname === "/payment/claims" && request.method === "GET") {
+        return await handlePaymentClaims(request, env, cors);
+      }
       if (url.pathname === "/admin/generate" && request.method === "POST") {
         const throttle = await isAdminThrottled(request, env);
         if (throttle.throttled) {
@@ -3312,6 +3340,148 @@ async function handleCheckStatus(request, env, cors) {
     server_time: now.toISOString(),
     expiresAt: record.expiresAt,
   }, 200, cors);
+}
+
+/** How many claims one account may send in a day before the route says stop. */
+const PAYMENT_CLAIMS_PER_DAY = 5;
+
+/**
+ * A learner paid by Sham Cash and says so, from inside the app.
+ *
+ * WHY THIS ROUTE EXISTS
+ * The transfer happens in the Sham Cash app, which is outside anything this code
+ * can see: no webhook, no signature, no callback. So the app asks for the one
+ * thing the wallet gives every payer — the transfer number (رقم العملية) shown
+ * after a successful transfer — and files it against the signed-in account. A
+ * person then finds that number in the wallet and mints the code. The claim is
+ * recorded even when the number is wrong, because a person reading it can ask.
+ *
+ * AUTHENTICATED, not anonymous: a claim that is not attached to an account cannot
+ * become a subscription, and an anonymous form is a spam surface the owner would
+ * have to read by hand.
+ */
+async function handlePaymentClaim(request, env, cors) {
+  const body = await request.json().catch(() => null);
+  const account = await verifyGoogleIdToken(extractIdToken(request, body), env.GOOGLE_CLIENT_ID, env);
+  if (!account) {
+    return json({ error: "unauthenticated", code: "UNAUTHENTICATED" }, 401, cors);
+  }
+  // The route is off the moment the owner switches the wallet off, so no claim
+  // can be filed against a payment no one can collect.
+  if (!SHAM_CASH) {
+    return json({ error: "payment_unavailable", code: "PAYMENT_UNAVAILABLE" }, 503, cors);
+  }
+
+  const plan = PLAN_BY_ID[String(body?.plan || "").trim()];
+  if (!plan) return json({ error: "unknown_plan", code: "UNKNOWN_PLAN" }, 400, cors);
+
+  // The number is shown by the wallet as digits, sometimes with a leading `#`
+  // and spaces. Nothing else is accepted: a sentence is not a transaction.
+  const transactionId = String(body?.transactionId || "")
+    .replace(/[\s#]/g, "")
+    .slice(0, 24);
+  if (!/^\d{4,24}$/.test(transactionId)) {
+    return json({ error: "invalid_transaction", code: "INVALID_TRANSACTION" }, 400, cors);
+  }
+  const payerName = String(body?.payerName || "").trim().replace(/\s+/g, " ").slice(0, 120);
+
+  await ensureLedgerTablesOnce(env);
+
+  let recent = 0;
+  try {
+    const row = await env.DB.prepare(
+      "SELECT COUNT(*) AS c FROM payment_claims WHERE user_id = ? AND created_at > ?",
+    )
+      .bind(account.sub, Date.now() - 86400000)
+      .first();
+    recent = Number(row?.c || 0);
+  } catch {
+    // A claim counter that cannot be read must not stop a paying learner: the
+    // insert below is the thing that matters, and a duplicate is visible to the
+    // person reviewing it.
+    recent = 0;
+  }
+  if (recent >= PAYMENT_CLAIMS_PER_DAY) {
+    return json({ error: "too_many_claims", code: "TOO_MANY_CLAIMS" }, 429, cors);
+  }
+
+  const id = crypto.randomUUID();
+  const createdAt = Date.now();
+  try {
+    await env.DB.prepare(
+      `INSERT INTO payment_claims (id, user_id, email, plan, months, amount_cents, currency, method, transaction_id, payer_name, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(
+        id,
+        account.sub,
+        account.email || null,
+        plan.product,
+        plan.months,
+        plan.amountCents,
+        plan.currency,
+        "sham_cash",
+        transactionId,
+        payerName || null,
+        "pending",
+        createdAt,
+      )
+      .run();
+  } catch (error) {
+    console.error("[payment-claim] insert failed:", String(error?.message || error).slice(0, 120));
+    return json({ error: "claim_unavailable", code: "CLAIM_UNAVAILABLE" }, 503, cors);
+  }
+
+  // The same facts in the activity log, which is the screen the owner already
+  // reads: the claim shows up there without a new admin page to remember.
+  await recordActivity(env, account.sub, "payment_claim", {
+    plan: plan.product,
+    months: plan.months,
+    amount_usd: plan.amountCents / 100,
+    method: "sham_cash",
+    transaction_id: transactionId,
+  });
+
+  return json({
+    ok: true,
+    id,
+    status: "pending",
+    plan: plan.product,
+    months: plan.months,
+    activationHours: ACTIVATION_HOURS,
+  }, 200, cors);
+}
+
+/**
+ * What this account has already claimed. The card uses it to keep saying
+ * "pending" after a reload instead of showing a fresh empty form and inviting a
+ * second transfer for the same plan.
+ */
+async function handlePaymentClaims(request, env, cors) {
+  const account = await verifyGoogleIdToken(extractIdToken(request, null), env.GOOGLE_CLIENT_ID, env);
+  if (!account) {
+    return json({ error: "unauthenticated", code: "UNAUTHENTICATED", claims: [] }, 401, cors);
+  }
+  await ensureLedgerTablesOnce(env);
+  try {
+    const rows = await env.DB.prepare(
+      "SELECT id, plan, months, status, created_at FROM payment_claims WHERE user_id = ? ORDER BY created_at DESC LIMIT 5",
+    )
+      .bind(account.sub)
+      .all();
+    return json({
+      claims: (rows?.results || []).map((row) => ({
+        id: row.id,
+        plan: row.plan,
+        months: row.months,
+        status: row.status,
+        createdAt: row.created_at,
+      })),
+    }, 200, cors);
+  } catch {
+    // "We could not read them" is not "you have none".
+    return json({ claims: null, error: "claims_unavailable" }, 200, cors);
+  }
 }
 
 // ----------------------------------------------------------------------------

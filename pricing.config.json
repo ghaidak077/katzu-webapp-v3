@@ -5,6 +5,12 @@
   "refundDays": 7,
   "refundPlanIds": ["quarterly", "halfyear", "yearly"],
   "activationHours": 12,
+  "shamCash": {
+    "enabled": true,
+    "walletId": "dddbfc1ad52c631fb20482b9d4fc8d50",
+    "qrPath": "/assets/pay/sham-cash-qr.jpg",
+    "supportEmail": "support@ghaidak.com"
+  },
   "freeLessonsPerMonth": 3,
   "plans": [
     { "id": "monthly", "months": 1, "foundingUsd": 14.99, "futureUsd": 29.99 },

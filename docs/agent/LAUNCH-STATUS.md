@@ -154,3 +154,20 @@ token → `401 {"error":"invalid_id_token","code":"UNAUTHENTICATED","active":fal
 
 **Not verified:** the JSON 500 guard under a real crash (the gate pins it by unit test only), an actual
 reminder arriving on a phone, and a real Google sign-in.
+
+### Sham Cash — manual payments, 2026-12-14
+
+One wallet, published once in `pricing.config.json` (`shamCash`) and read by the Worker and the site
+build: QR `website/assets/pay/sham-cash-qr.jpg`, address `dddbfc1ad52c631fb20482b9d4fc8d50`. No holder
+name is shown anywhere.
+
+The flow is inside the app: the learner pays in the Sham Cash app, comes back and enters the transfer
+number (رقم العملية) on the paywall. `POST /payment/claim` stores it in D1 `payment_claims` for the
+signed-in account and writes a `payment_claim` row to `activity_log`, which the owner reads in the admin
+Audit tab. The owner checks the wallet, mints a code, and sends it; the learner redeems it in the same app
+through `/verify`. `/payment/claims` keeps the card saying «pending» after a reload. No screenshot, no
+email draft, no sales page needed.
+
+Verified locally: 4 claim tests (`tests/paymentClaim.test.ts`), 176 worker/price tests, `tsc`, the site
+build, `check:launch`, docs budget, i18n coverage, `appmap` guards. **Not verified:** a real claim with a
+real Google session and a real Sham Cash transfer, and a browser look at the new card.

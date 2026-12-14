@@ -55,9 +55,27 @@ export interface PriceRow {
   recommended?: boolean;
 }
 
+/**
+ * The manual Sham Cash route, exactly as `GET /pricing` sends it.
+ *
+ * It is not a secret — a wallet address exists to be paid into — and it travels
+ * from `pricing.config.json` so the app, the site and the Worker cannot show two
+ * different addresses. `null` means the route is switched off.
+ */
+export interface ShamCashInfo {
+  method: string;
+  walletId: string;
+  qrPath: string;
+  supportEmail: string;
+  activationHours: number;
+  manual: boolean;
+}
+
 export interface PricingAnswer {
   prices: PriceRow[];
   group: string;
+  /** Payment routes the server says are open; absent means none. */
+  pay?: { shamCash?: ShamCashInfo | null };
   currency?: string;
   cell?: number | null;
   unproven?: boolean;

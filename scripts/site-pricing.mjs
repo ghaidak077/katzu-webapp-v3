@@ -73,6 +73,23 @@ export const REFUND_DAYS = Number(PRICING_CONFIG.refundDays) || 7;
 export const ACTIVATION_HOURS = Number(PRICING_CONFIG.activationHours) || 12;
 export const FREE_LESSONS_PER_MONTH = Number(PRICING_CONFIG.freeLessonsPerMonth) || 3;
 
+/**
+ * The manual Sham Cash route, from the same config the Worker serves.
+ *
+ * `null` when the owner has it switched off, and then no page shows a QR code or
+ * a wallet address: a page cannot collect money into a wallet that is closed.
+ */
+const SHAM_RAW = PRICING_CONFIG.shamCash || {};
+const SHAM_WALLET = String(SHAM_RAW.walletId || '').trim();
+export const SHAM_CASH =
+  SHAM_RAW.enabled === true && SHAM_WALLET
+    ? {
+        walletId: SHAM_WALLET,
+        qrPath: String(SHAM_RAW.qrPath || '').trim(),
+        supportEmail: String(SHAM_RAW.supportEmail || SUPPORT).trim(),
+      }
+    : null;
+
 const MONTHS_AR = [
   'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
   'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
@@ -106,22 +123,27 @@ function mailto(subject, body) {
   return `mailto:${SUPPORT}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
-/** The pre-filled order mail for one plan; JS rewrites it when a card is picked. */
+/** The pre-filled PROOF mail for one plan; JS rewrites it when a card is picked. */
 function orderMailto(plan) {
   return mailto(
-    `طلب اشتراك كاتزو — ${plan.nameAr}`,
+    `إثبات دفع — كاتزو — ${plan.nameAr}`,
     [
       'مرحباً،',
       '',
-      `أريد باقة: ${plan.nameAr} بسعر ${formatUsd(plan.cents)}.`,
+      `حوّلت مبلغ باقة ${plan.nameAr} بسعر ${formatUsd(plan.cents)} عبر شام كاش.`,
+      'أرفقت صورة التحويل.',
       '',
-      'بريدي في Google:',
-      'البلد:',
-      '',
-      'أرسلوا لي تفاصيل الدفع المتاحة.',
+      'بريدي في Google (حساب كاتزو):',
+      'اسم المُحوِّل على شام كاش:',
+      'تاريخ ووقت التحويل:',
     ].join('\n'),
   );
 }
+
+/** What the picker writes into the pay block: the chosen plan's own amount. */
+export const PLAN_PRICE_LABEL = Object.fromEntries(
+  PLANS.map((plan) => [plan.id, { amount: formatUsd(plan.cents), name: plan.nameAr }]),
+);
 
 export const RESTORE_MAILTO = mailto(
   'استعادة كود التفعيل — كاتزو',
@@ -226,4 +248,51 @@ export function pricingOffersJsonLd() {
       availability: 'https://schema.org/InStock',
     })),
   };
+}
+
+export function pricingPickerScript() {
+  const labelMap = JSON.stringify(PLAN_PRICE_LABEL).replace(/</g, '\\u003c');
+  return `<script>
+(() => {
+  // The amount and the plan name in the pay block follow the card that was
+  // picked. The button there opens the app, not a mail draft: paying and
+  // reporting the transfer now happen inside the app.
+  const plans = ${labelMap};
+  const cta = document.querySelector('[data-pay-cta]');
+  const amount = document.querySelector('[data-pay-amount]');
+  const planName = document.querySelector('[data-pay-plan]');
+  const picks = [...document.querySelectorAll('[data-pick]')];
+  const pick = (id) => {
+    picks.forEach((b) => {
+      const on = b.dataset.pick === id;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.closest('.plan')?.classList.toggle('sel', on);
+    });
+    if (amount && plans[id]) amount.textContent = plans[id].amount;
+    if (planName && plans[id]) planName.textContent = plans[id].name;
+  };
+  const copy = document.querySelector('[data-copy-wallet]');
+  if (copy) {
+    const label = copy.textContent;
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(copy.getAttribute('data-wallet') || '');
+        copy.textContent = 'تم النسخ';
+        setTimeout(() => { copy.textContent = label; }, 2000);
+      } catch {
+        /* no clipboard: the address is on screen to select by hand */
+      }
+    });
+  }
+  picks.forEach((b) =>
+    b.addEventListener('click', () => {
+      pick(b.dataset.pick);
+      document.getElementById('pay')?.scrollIntoView({
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    }),
+  );
+})();
+</script>`;
 }

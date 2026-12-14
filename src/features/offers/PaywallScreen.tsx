@@ -21,6 +21,7 @@ import {
 } from '@/lib/offers/pricing';
 import { priceRowFor, usePricing } from '@/lib/offers/priceSource';
 import { paymentInstructionsFor } from '@/lib/offers/paymentInstructions';
+import { ShamCashCard } from '@/components/offers/ShamCashCard';
 import { useLanguage } from '@/lib/i18n/LanguageProvider';
 
 /**
@@ -61,6 +62,9 @@ export const PaywallScreen: React.FC = () => {
   const { pricing, loaded, group, priceFor } = usePricing();
 
   const instructions = useMemo(() => paymentInstructionsFor(group, uiLanguage), [group, uiLanguage]);
+  // The one manual route the server says is open. `null` when it is switched
+  // off, and then the generic steps below are shown instead of a dead wallet.
+  const shamCash = pricing?.pay?.shamCash ?? null;
 
   const handleUpgradeClick = useCallback(
     (product: PlanId) => {
@@ -200,7 +204,18 @@ export const PaywallScreen: React.FC = () => {
 
               {activeProduct === plan.id && overlay ? (
                 <div id="paywall-panel" className="space-y-3">
-                  {overlay === 'purchase' ? (
+                  {overlay === 'purchase' && shamCash ? (
+                    <ShamCashCard
+                      pay={shamCash}
+                      planId={plan.id}
+                      planName={planName(plan, uiLanguage)}
+                      amount={label}
+                      onHaveCode={() => setOverlay('redeem')}
+                      onLater={() => setOverlay(null)}
+                    />
+                  ) : null}
+
+                  {overlay === 'purchase' && !shamCash ? (
                     <GlassCard>
                       {/* The steps are written for the region the SERVER resolved, and
                           say up front which part is outside the app's control. */}

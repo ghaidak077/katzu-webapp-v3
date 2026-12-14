@@ -690,6 +690,8 @@ src/features/writing/WritingScreen.tsx
 /internal/admin/*
 /lexeme
 /mock/start
+/payment/claim
+/payment/claims
 /pricing
 /progress/get
 /progress/sync
@@ -724,6 +726,7 @@ error_reports
 generated_codes
 mock_free_claims
 mock_sessions
+payment_claims
 rate_limit_counters
 redeemed_codes_ledger
 referral_lesson_payouts

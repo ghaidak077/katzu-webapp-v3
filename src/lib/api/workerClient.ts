@@ -1,4 +1,5 @@
 import { db } from '../db/katzuDb';
+import { fetchPricingTable, type PricingTable } from '@/lib/api/pricingFetch';
 import { WORKER_BASE_URL } from './workerUrl';
 import { adoptRemoteReviewItems, loadReviewItems } from '@/lib/srs/store';
 import { currentSource, currentAffiliateRef } from '@/lib/attribution/source';
@@ -909,28 +910,11 @@ export class WorkerClient {
    * `null` means the call failed, which the paywall shows as "no price" rather
    * than as a number: a learner must never be shown an amount the app made up.
    */
-  async getPricing(): Promise<{
-    prices: Array<{ product: string; amountCents: number; currency: string; group: string; cell: number | null }>;
-    group: string;
-    currency?: string;
-    unproven?: boolean;
-    experimentEnabled?: boolean;
-  } | null> {
-    try {
-      if (!this.hasServer()) return null;
-      const token = await this.getEffectiveAuthToken();
-      const res = await fetch(`${this.baseUrl}/pricing`, {
-        method: 'GET',
-        headers: token ? { Authorization: 'Bearer ' + token } : {},
-      });
-      if (!res.ok) return null;
-      const data = await res.json();
-      if (!Array.isArray(data?.prices)) return null;
-      return data;
-    } catch (e) {
-      console.warn('Pricing fetch failed:', e);
-      return null;
-    }
+  async getPricing(): Promise<PricingTable | null> {
+    return fetchPricingTable({
+      baseUrl: this.baseUrl,
+      token: await this.getEffectiveAuthToken(),
+    });
   }
 
   // --- The free B1 mock (/mock/start) ---

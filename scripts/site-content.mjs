@@ -42,6 +42,8 @@ import {
   PAID_FEATURES,
   RESTORE_MAILTO,
   PLAN_ORDER_MAILTO,
+  PLAN_PRICE_LABEL,
+  SHAM_CASH,
   DEFAULT_PLAN_MAILTO,
   escAttr,
   formatUsd,
@@ -72,6 +74,8 @@ export {
   PAID_FEATURES,
   RESTORE_MAILTO,
   PLAN_ORDER_MAILTO,
+  PLAN_PRICE_LABEL,
+  SHAM_CASH,
   DEFAULT_PLAN_MAILTO,
   escAttr,
   formatUsd,
@@ -105,6 +109,36 @@ export const FOOTER_LINKS = [
 /* /pricing                                                            */
 /* ------------------------------------------------------------------ */
 
+/** The plan the pay block opens on: the recommended one, same as the cards. */
+const DEFAULT_PLAN = PLANS.find((plan) => plan.recommended) ?? PLANS[PLANS.length - 1];
+
+/**
+ * The Sham Cash block: the QR the owner generated, the wallet address, and the
+ * one line that says the transfer is checked by a person. When the route is off
+ * in `pricing.config.json`, none of it is printed.
+ */
+const shamCashBlock = () => {
+  if (!SHAM_CASH) {
+    return `  <p class="pay-cta"><a class="btn mag big" data-pay-cta href="${escAttr(DEFAULT_PLAN_MAILTO)}">راسلنا لترتيب الدفع</a></p>`;
+  }
+  return `  <div class="sham">
+    <figure class="sham-qr">
+      <img src="${escAttr(SHAM_CASH.qrPath)}" alt="رمز محفظة شام كاش للدفع" width="300" height="396" loading="lazy" decoding="async">
+      <figcaption>امسح الرمز من تطبيق شام كاش</figcaption>
+    </figure>
+    <div class="sham-info">
+      <p class="sham-amount">المبلغ: <strong data-pay-amount>${formatUsd(DEFAULT_PLAN.cents)}</strong> · باقة <span data-pay-plan>${DEFAULT_PLAN.nameAr}</span></p>
+      <dl class="sham-facts">
+        <dt>عنوان المحفظة</dt><dd class="sham-addr" dir="ltr">${escAttr(SHAM_CASH.walletId)}</dd>
+      </dl>
+      <p><button class="btn gh sm" type="button" data-copy-wallet data-wallet="${escAttr(SHAM_CASH.walletId)}">نسخ العنوان</button></p>
+      <p class="note">حوّل مبلغ الباقة بالدولار أو ما يعادله بالليرة حسب سعر الصرف في تطبيق شام كاش.</p>
+      <p class="pay-cta"><a class="btn mag big" data-pay-cta href="${escAttr(`${APP}/paywall`)}">أدخل رقم العملية في التطبيق</a></p>
+      <p class="note">بعد التحويل يعطيك تطبيق شام كاش رقم عملية. أدخله داخل التطبيق بعد تسجيل الدخول، ونرسل كود التفعيل على بريدك. التحويل يُراجع يدوياً، فلا يبدأ الاشتراك لحظة الدفع.</p>
+    </div>
+  </div>`;
+};
+
 const pricingBody = () => `
 <section class="wrap sec included">
   <h2>ما تحصل عليه في كل باقة مدفوعة</h2>
@@ -125,11 +159,11 @@ ${pricingRulesHtml()}
   <h2>كيف تحصل على الكود</h2>
   <ol class="steps three">
     <li><span class="num">1</span><h3>اختر باقة</h3><p>اضغط «اختر هذه الباقة» على المدة المناسبة أعلاه.</p></li>
-    <li><span class="num">2</span><h3>راسلنا</h3><p>يفتح الزر رسالة جاهزة بالباقة والمبلغ. أرسلها، ونرسل لك تفاصيل الدفع المتاحة في بلدك.</p></li>
-    <li><span class="num">3</span><h3>فعّل الكود</h3><p>يصلك كود التفعيل على بريدك خلال ${ACTIVATION_HOURS} ساعة كحد أقصى، وتُدخله داخل التطبيق.</p></li>
+    <li><span class="num">2</span><h3>حوّل عبر شام كاش</h3><p>امسح رمز المحفظة أدناه، وحوّل مبلغ الباقة المختارة من تطبيق شام كاش.</p></li>
+    <li><span class="num">3</span><h3>أدخل رقم العملية</h3><p>افتح التطبيق وأدخل رقم العملية الذي يظهر في شام كاش. يصلك كود التفعيل على بريدك خلال ${ACTIVATION_HOURS} ساعة كحد أقصى.</p></li>
   </ol>
+${shamCashBlock()}
   <p class="codefact">كود واحد يحمل مدة الباقة التي اخترتها، وتُضاف المدة كاملة إلى اشتراكك عند التفعيل.</p>
-  <p class="pay-cta"><a class="btn mag big" data-pay-cta href="${escAttr(DEFAULT_PLAN_MAILTO)}">راسلنا لترتيب الدفع</a></p>
   <p class="note">لا نطلب بيانات بطاقتك داخل التطبيق. شروط الاسترداد كاملة في <a class="inline" href="/help#refund">سياسة الاسترداد</a>.</p>
 
   <div id="restore" class="restore">

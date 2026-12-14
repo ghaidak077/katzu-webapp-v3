@@ -97,11 +97,26 @@
   <h2>كيف تحصل على الكود</h2>
   <ol class="steps three">
     <li><span class="num">1</span><h3>اختر باقة</h3><p>اضغط «اختر هذه الباقة» على المدة المناسبة أعلاه.</p></li>
-    <li><span class="num">2</span><h3>راسلنا</h3><p>يفتح الزر رسالة جاهزة بالباقة والمبلغ. أرسلها، ونرسل لك تفاصيل الدفع المتاحة في بلدك.</p></li>
-    <li><span class="num">3</span><h3>فعّل الكود</h3><p>يصلك كود التفعيل على بريدك خلال 12 ساعة كحد أقصى، وتُدخله داخل التطبيق.</p></li>
+    <li><span class="num">2</span><h3>حوّل عبر شام كاش</h3><p>امسح رمز المحفظة أدناه، وحوّل مبلغ الباقة المختارة من تطبيق شام كاش.</p></li>
+    <li><span class="num">3</span><h3>أدخل رقم العملية</h3><p>افتح التطبيق وأدخل رقم العملية الذي يظهر في شام كاش. يصلك كود التفعيل على بريدك خلال 12 ساعة كحد أقصى.</p></li>
   </ol>
+  <div class="sham">
+    <figure class="sham-qr">
+      <img src="/assets/pay/sham-cash-qr.jpg" alt="رمز محفظة شام كاش للدفع" width="300" height="396" loading="lazy" decoding="async">
+      <figcaption>امسح الرمز من تطبيق شام كاش</figcaption>
+    </figure>
+    <div class="sham-info">
+      <p class="sham-amount">المبلغ: <strong data-pay-amount>$49.99</strong> · باقة <span data-pay-plan>6 أشهر</span></p>
+      <dl class="sham-facts">
+        <dt>عنوان المحفظة</dt><dd class="sham-addr" dir="ltr">dddbfc1ad52c631fb20482b9d4fc8d50</dd>
+      </dl>
+      <p><button class="btn gh sm" type="button" data-copy-wallet data-wallet="dddbfc1ad52c631fb20482b9d4fc8d50">نسخ العنوان</button></p>
+      <p class="note">حوّل مبلغ الباقة بالدولار أو ما يعادله بالليرة حسب سعر الصرف في تطبيق شام كاش.</p>
+      <p class="pay-cta"><a class="btn mag big" data-pay-cta href="https://katzuai.com/paywall">أدخل رقم العملية في التطبيق</a></p>
+      <p class="note">بعد التحويل يعطيك تطبيق شام كاش رقم عملية. أدخله داخل التطبيق بعد تسجيل الدخول، ونرسل كود التفعيل على بريدك. التحويل يُراجع يدوياً، فلا يبدأ الاشتراك لحظة الدفع.</p>
+    </div>
+  </div>
   <p class="codefact">كود واحد يحمل مدة الباقة التي اخترتها، وتُضاف المدة كاملة إلى اشتراكك عند التفعيل.</p>
-  <p class="pay-cta"><a class="btn mag big" data-pay-cta href="mailto:support@ghaidak.com?subject=%D8%B7%D9%84%D8%A8%20%D8%A7%D8%B4%D8%AA%D8%B1%D8%A7%D9%83%20%D9%83%D8%A7%D8%AA%D8%B2%D9%88%20%E2%80%94%206%20%D8%A3%D8%B4%D9%87%D8%B1&amp;body=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%0A%0A%D8%A3%D8%B1%D9%8A%D8%AF%20%D8%A8%D8%A7%D9%82%D8%A9%3A%206%20%D8%A3%D8%B4%D9%87%D8%B1%20%D8%A8%D8%B3%D8%B9%D8%B1%20%2449.99.%0A%0A%D8%A8%D8%B1%D9%8A%D8%AF%D9%8A%20%D9%81%D9%8A%20Google%3A%0A%D8%A7%D9%84%D8%A8%D9%84%D8%AF%3A%0A%0A%D8%A3%D8%B1%D8%B3%D9%84%D9%88%D8%A7%20%D9%84%D9%8A%20%D8%AA%D9%81%D8%A7%D8%B5%D9%8A%D9%84%20%D8%A7%D9%84%D8%AF%D9%81%D8%B9%20%D8%A7%D9%84%D9%85%D8%AA%D8%A7%D8%AD%D8%A9.">راسلنا لترتيب الدفع</a></p>
   <p class="note">لا نطلب بيانات بطاقتك داخل التطبيق. شروط الاسترداد كاملة في <a class="inline" href="/help#refund">سياسة الاسترداد</a>.</p>
 
   <div id="restore" class="restore">
@@ -134,8 +149,13 @@ addEventListener('DOMContentLoaded',()=>{
 </script>
 <script>
 (() => {
-  const order = {"monthly":"mailto:support@ghaidak.com?subject=%D8%B7%D9%84%D8%A8%20%D8%A7%D8%B4%D8%AA%D8%B1%D8%A7%D9%83%20%D9%83%D8%A7%D8%AA%D8%B2%D9%88%20%E2%80%94%20%D8%B4%D9%87%D8%B1%20%D9%88%D8%A7%D8%AD%D8%AF&body=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%0A%0A%D8%A3%D8%B1%D9%8A%D8%AF%20%D8%A8%D8%A7%D9%82%D8%A9%3A%20%D8%B4%D9%87%D8%B1%20%D9%88%D8%A7%D8%AD%D8%AF%20%D8%A8%D8%B3%D8%B9%D8%B1%20%2414.99.%0A%0A%D8%A8%D8%B1%D9%8A%D8%AF%D9%8A%20%D9%81%D9%8A%20Google%3A%0A%D8%A7%D9%84%D8%A8%D9%84%D8%AF%3A%0A%0A%D8%A3%D8%B1%D8%B3%D9%84%D9%88%D8%A7%20%D9%84%D9%8A%20%D8%AA%D9%81%D8%A7%D8%B5%D9%8A%D9%84%20%D8%A7%D9%84%D8%AF%D9%81%D8%B9%20%D8%A7%D9%84%D9%85%D8%AA%D8%A7%D8%AD%D8%A9.","quarterly":"mailto:support@ghaidak.com?subject=%D8%B7%D9%84%D8%A8%20%D8%A7%D8%B4%D8%AA%D8%B1%D8%A7%D9%83%20%D9%83%D8%A7%D8%AA%D8%B2%D9%88%20%E2%80%94%203%20%D8%A3%D8%B4%D9%87%D8%B1&body=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%0A%0A%D8%A3%D8%B1%D9%8A%D8%AF%20%D8%A8%D8%A7%D9%82%D8%A9%3A%203%20%D8%A3%D8%B4%D9%87%D8%B1%20%D8%A8%D8%B3%D8%B9%D8%B1%20%2429.99.%0A%0A%D8%A8%D8%B1%D9%8A%D8%AF%D9%8A%20%D9%81%D9%8A%20Google%3A%0A%D8%A7%D9%84%D8%A8%D9%84%D8%AF%3A%0A%0A%D8%A3%D8%B1%D8%B3%D9%84%D9%88%D8%A7%20%D9%84%D9%8A%20%D8%AA%D9%81%D8%A7%D8%B5%D9%8A%D9%84%20%D8%A7%D9%84%D8%AF%D9%81%D8%B9%20%D8%A7%D9%84%D9%85%D8%AA%D8%A7%D8%AD%D8%A9.","halfyear":"mailto:support@ghaidak.com?subject=%D8%B7%D9%84%D8%A8%20%D8%A7%D8%B4%D8%AA%D8%B1%D8%A7%D9%83%20%D9%83%D8%A7%D8%AA%D8%B2%D9%88%20%E2%80%94%206%20%D8%A3%D8%B4%D9%87%D8%B1&body=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%0A%0A%D8%A3%D8%B1%D9%8A%D8%AF%20%D8%A8%D8%A7%D9%82%D8%A9%3A%206%20%D8%A3%D8%B4%D9%87%D8%B1%20%D8%A8%D8%B3%D8%B9%D8%B1%20%2449.99.%0A%0A%D8%A8%D8%B1%D9%8A%D8%AF%D9%8A%20%D9%81%D9%8A%20Google%3A%0A%D8%A7%D9%84%D8%A8%D9%84%D8%AF%3A%0A%0A%D8%A3%D8%B1%D8%B3%D9%84%D9%88%D8%A7%20%D9%84%D9%8A%20%D8%AA%D9%81%D8%A7%D8%B5%D9%8A%D9%84%20%D8%A7%D9%84%D8%AF%D9%81%D8%B9%20%D8%A7%D9%84%D9%85%D8%AA%D8%A7%D8%AD%D8%A9.","yearly":"mailto:support@ghaidak.com?subject=%D8%B7%D9%84%D8%A8%20%D8%A7%D8%B4%D8%AA%D8%B1%D8%A7%D9%83%20%D9%83%D8%A7%D8%AA%D8%B2%D9%88%20%E2%80%94%2012%20%D8%B4%D9%87%D8%B1%D8%A7%D9%8B&body=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%0A%0A%D8%A3%D8%B1%D9%8A%D8%AF%20%D8%A8%D8%A7%D9%82%D8%A9%3A%2012%20%D8%B4%D9%87%D8%B1%D8%A7%D9%8B%20%D8%A8%D8%B3%D8%B9%D8%B1%20%2499.99.%0A%0A%D8%A8%D8%B1%D9%8A%D8%AF%D9%8A%20%D9%81%D9%8A%20Google%3A%0A%D8%A7%D9%84%D8%A8%D9%84%D8%AF%3A%0A%0A%D8%A3%D8%B1%D8%B3%D9%84%D9%88%D8%A7%20%D9%84%D9%8A%20%D8%AA%D9%81%D8%A7%D8%B5%D9%8A%D9%84%20%D8%A7%D9%84%D8%AF%D9%81%D8%B9%20%D8%A7%D9%84%D9%85%D8%AA%D8%A7%D8%AD%D8%A9."};
+  // The amount and the plan name in the pay block follow the card that was
+  // picked. The button there opens the app, not a mail draft: paying and
+  // reporting the transfer now happen inside the app.
+  const plans = {"monthly":{"amount":"$14.99","name":"شهر واحد"},"quarterly":{"amount":"$29.99","name":"3 أشهر"},"halfyear":{"amount":"$49.99","name":"6 أشهر"},"yearly":{"amount":"$99.99","name":"12 شهراً"}};
   const cta = document.querySelector('[data-pay-cta]');
+  const amount = document.querySelector('[data-pay-amount]');
+  const planName = document.querySelector('[data-pay-plan]');
   const picks = [...document.querySelectorAll('[data-pick]')];
   const pick = (id) => {
     picks.forEach((b) => {
@@ -143,8 +163,22 @@ addEventListener('DOMContentLoaded',()=>{
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       b.closest('.plan')?.classList.toggle('sel', on);
     });
-    if (cta && order[id]) cta.setAttribute('href', order[id]);
+    if (amount && plans[id]) amount.textContent = plans[id].amount;
+    if (planName && plans[id]) planName.textContent = plans[id].name;
   };
+  const copy = document.querySelector('[data-copy-wallet]');
+  if (copy) {
+    const label = copy.textContent;
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(copy.getAttribute('data-wallet') || '');
+        copy.textContent = 'تم النسخ';
+        setTimeout(() => { copy.textContent = label; }, 2000);
+      } catch {
+        /* no clipboard: the address is on screen to select by hand */
+      }
+    });
+  }
   picks.forEach((b) =>
     b.addEventListener('click', () => {
       pick(b.dataset.pick);

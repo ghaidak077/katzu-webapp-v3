@@ -652,6 +652,77 @@ body.page-affiliate [id] {
   margin-block-start: 24px;
 }
 
+/* the Sham Cash block: QR on one side, the wallet facts on the other */
+.sham {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  margin-block-start: 24px;
+  padding: 20px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.sham-qr {
+  margin: 0;
+  text-align: center;
+}
+
+.sham-qr img {
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.sham-qr figcaption {
+  margin-block-start: 8px;
+  color: var(--ink3);
+  font-size: 0.88rem;
+}
+
+.sham-amount {
+  margin-block-end: 12px;
+  font-weight: 700;
+}
+
+.sham-amount strong {
+  color: var(--s);
+  direction: ltr;
+  display: inline-block;
+}
+
+.sham-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 14px;
+  margin-block-end: 12px;
+}
+
+.sham-facts dt {
+  color: var(--ink2);
+  font-size: 0.94rem;
+}
+
+.sham-facts dd {
+  margin: 0;
+}
+
+.sham-addr {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .sham {
+    grid-template-columns: 1fr;
+  }
+}
+
 .note a {
   color: var(--s);
   text-decoration: underline;
