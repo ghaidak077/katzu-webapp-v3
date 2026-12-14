@@ -151,8 +151,8 @@ export function resolveTargetLanguage(stored: unknown): TargetLanguage {
  */
 export const UI_COVERAGE_COMPLETE: Record<UiLanguage, boolean> = {
   ar: true,
-  en: false,
-  id: false,
+  en: true,
+  id: true,
 };
 
 /**

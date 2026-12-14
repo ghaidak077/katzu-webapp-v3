@@ -2,6 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { WorkerClient, mapRedemptionReasonToArabic } from '../src/lib/api/workerClient';
 import { reconcileEntitlement } from '../src/lib/entitlement/reconcile';
 
+// The gloss language follows the UI language; pin it here so this payload test
+// does not depend on the machine's navigator locale.
+vi.mock('@/lib/i18n/languagePreference', () => ({
+  currentLanguagePair: () => ({ uiLanguage: 'ar', targetLanguage: 'de' }),
+}));
+
 describe('WorkerClient API Contract Integration', () => {
   let client: WorkerClient;
   const mockBaseUrl = 'https://mock-worker.test';
@@ -195,7 +201,8 @@ describe('WorkerClient API Contract Integration', () => {
         { role: 'model', text: 'five' },
       ],
       mode: 'hints',
-      // The glosses come back in the learner's own language (Arabic by default).
+      // The glosses come back in the learner's own language. The test pins Arabic
+      // explicitly so the assertion does not depend on the device locale.
       native_lang: 'ar',
     });
 

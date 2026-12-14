@@ -94,16 +94,16 @@ describe('resolving a target language', () => {
     expect(selectableTargetLanguages()).toEqual(['de']);
   });
 
-  it('never assumes a language whose coverage is unfinished', () => {
+  it('assumes a language only once its coverage is finished', () => {
     // An explicit choice is always honoured, even for a partial language.
     expect(resolveInitialUiLanguage('id', ['en-US'])).toBe('id');
-    // Detection only when the detected language actually covers the app.
-    expect(resolveInitialUiLanguage(null, ['en-US'])).toBe('ar');
-    expect(resolveInitialUiLanguage(null, ['id-ID'])).toBe('ar');
+    // English and Indonesian are finished now, so a matching device opens in them.
+    expect(resolveInitialUiLanguage(null, ['en-US'])).toBe('en');
+    expect(resolveInitialUiLanguage(null, ['id-ID'])).toBe('id');
     expect(resolveInitialUiLanguage(null, ['ar-EG'])).toBe('ar');
-    // The day a language is finished, detection turns itself on with no code change.
-    expect(resolveInitialUiLanguage(null, ['en-US'], { ar: true, en: true, id: true })).toBe('en');
-    expect(resolveInitialUiLanguage(null, ['id-ID'], { ar: true, en: true, id: true })).toBe('id');
+    // The gate still holds for any language marked unfinished.
+    expect(resolveInitialUiLanguage(null, ['en-US'], { ar: true, en: false, id: true })).toBe('ar');
+    expect(resolveInitialUiLanguage(null, ['id-ID'], { ar: true, en: true, id: false })).toBe('ar');
   });
 
   it('survives a missing browser and still answers a usable pair', () => {
