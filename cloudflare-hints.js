@@ -16,6 +16,8 @@
  * rephrasings of one idea, which is what made the old expander useless.
  */
 
+import { TURN_NATIVE_LANGUAGES, resolveNativeLang } from "./cloudflare-ai-chat.js";
+
 /** 2-4 distinct options; more than four is a wall of text on a phone. */
 export const MIN_HINTS = 2;
 export const MAX_HINTS = 4;
@@ -65,6 +67,21 @@ export function hintsQuotaFor(env = {}, isPro = false) {
 }
 
 const ARABIC_RE = /[\u0600-\u06FF]/;
+/** Any Latin-script letter: English and Indonesian both live here. */
+const LATIN_RE = /[A-Za-z\u00C0-\u024F]/;
+
+/**
+ * Is this translation written in the learner's language?
+ *
+ * For Arabic it is the script check that was always here. For every other
+ * shipped language the requirement is the mirror image — Latin letters and no
+ * Arabic — because the client renders this string as the learner's gloss and a
+ * mixed-script answer is exactly the leak this route had.
+ */
+function translationIsInLanguage(text, nativeLang) {
+  if (nativeLang === "ar") return ARABIC_RE.test(text);
+  return LATIN_RE.test(text) && !ARABIC_RE.test(text);
+}
 
 function normalizeGerman(value) {
   return String(value || "")
@@ -77,14 +94,14 @@ function normalizeGerman(value) {
  * no duplicate sentences, no two options making the same move, and every
  * translation readable Arabic.
  */
-export function selectDistinctHints(candidates, { max = MAX_HINTS } = {}) {
+export function selectDistinctHints(candidates, { max = MAX_HINTS, nativeLang = "ar" } = {}) {
   const seenText = new Set();
   const seenIntent = new Set();
   const kept = [];
   for (const candidate of Array.isArray(candidates) ? candidates : []) {
     const german = typeof candidate?.german === "string" ? candidate.german.trim() : "";
     const translation_ar = typeof candidate?.translation_ar === "string" ? candidate.translation_ar.trim() : "";
-    if (!german || !translation_ar || !ARABIC_RE.test(translation_ar)) continue;
+    if (!german || !translation_ar || !translationIsInLanguage(translation_ar, nativeLang)) continue;
     const key = normalizeGerman(german);
     if (!key || seenText.has(key)) continue;
     const intent = HINT_INTENTS.includes(candidate?.intent) ? candidate.intent : "answer";
@@ -97,8 +114,12 @@ export function selectDistinctHints(candidates, { max = MAX_HINTS } = {}) {
   return kept;
 }
 
-function buildPrompt({ reply, cefrLevel, scenarioTitle, recentHistory }) {
-  return `An Arabic-speaking learner is practising spoken German. They must answer this line from their conversation partner: "${reply}".
+function buildPrompt({ reply, cefrLevel, scenarioTitle, recentHistory, nativeLang = "ar" }) {
+  // The Arabic branch is the shipped prompt, character for character: this route
+  // is cached in KV for a week per question, and every existing learner's app
+  // sends exactly this text.
+  if (nativeLang === "ar") {
+    return `An Arabic-speaking learner is practising spoken German. They must answer this line from their conversation partner: "${reply}".
 Level: ${cefrLevel}. Scenario: ${scenarioTitle}.
 Bounded recent conversation context (at most the last four messages): ${JSON.stringify(recentHistory)}.
 
@@ -109,6 +130,22 @@ Rules:
 - Use only the bounded context given above; do not invent facts about the learner.
 - intent must be the move that option makes, chosen from: ${HINT_INTENTS.join(", ")}. Two options may never share the same intent.
 - translation_ar must convey the meaning naturally in Modern Standard Arabic (not word-by-word transliteration).
+- Never use religious greeting substitutions.
+Respond strictly in JSON:
+{ "hints": [ { "german": "string", "translation_ar": "string", "intent": "string" } ] }`;
+  }
+  const N = TURN_NATIVE_LANGUAGES[nativeLang] || TURN_NATIVE_LANGUAGES.ar;
+  return `An ${N.coach} learner is practising spoken German. They must answer this line from their conversation partner: "${reply}".
+Level: ${cefrLevel}. Scenario: ${scenarioTitle}.
+Bounded recent conversation context (at most the last four messages): ${JSON.stringify(recentHistory)}.
+
+Give between ${MIN_HINTS} and ${MAX_HINTS} German reply options that are DIFFERENT CONVERSATIONAL MOVES available at this exact point — for example: answering the question directly, agreeing, disagreeing, adding more detail, asking a follow-up question, saying they did not understand (clarify), expressing uncertainty, or politely deflecting.
+Rules:
+- Each option must be a complete, natural sentence at CEFR level ${cefrLevel} — never a fragment or a grammar exercise.
+- The options must NOT be rephrasings of one idea. If the partner asked a yes/no question, offer at least one agreement and one disagreement (or a detail-adding answer) — never two ways of saying yes.
+- Use only the bounded context given above; do not invent facts about the learner.
+- intent must be the move that option makes, chosen from: ${HINT_INTENTS.join(", ")}. Two options may never share the same intent.
+- translation_ar must convey the meaning naturally in ${N.name} (not word-by-word transliteration), and must be written ONLY in ${N.adjective} — never Arabic, never a second language. The key is named translation_ar by contract with the app; its VALUE must be ${N.adjective}.
 - Never use religious greeting substitutions.
 Respond strictly in JSON:
 { "hints": [ { "german": "string", "translation_ar": "string", "intent": "string" } ] }`;
@@ -158,6 +195,8 @@ export async function handleHintsRoute(request, env, cors, deps) {
 
   const body = await request.json().catch(() => null);
   const { scenario_title, cefr_level, last_ai_reply, history } = body || {};
+  // The learner's own language decides what language the glosses are written in.
+  const nativeLang = resolveNativeLang(body);
 
   const auth = await authenticateAiRequest(request, body, env, cors, {
     level: cefr_level || "A1",
@@ -208,8 +247,11 @@ export async function handleHintsRoute(request, env, cors, deps) {
   const cefrLevel = cefr_level || "A1";
   const scenarioTitle = scenario_title || "";
   // `v2` keeps single-hint entries cached by the previous version from ever
-  // being served to a client that now expects 2-4 distinct moves.
-  const cacheKey = `v2:${cefrLevel}:${scenarioTitle}:${reply}:${JSON.stringify(recentHistory)}`.toLowerCase();
+  // being served to a client that now expects 2-4 distinct moves. Non-Arabic
+  // languages add their code to the key, so an English hint set can never be
+  // served as Arabic (the Arabic key stays exactly as it was).
+  const languageScope = nativeLang === "ar" ? "" : `${nativeLang}:`;
+  const cacheKey = `v2:${languageScope}${cefrLevel}:${scenarioTitle}:${reply}:${JSON.stringify(recentHistory)}`.toLowerCase();
   // KV-backed (namespace "hints"). The per-isolate Map this replaced was cold on
   // every recycled isolate, so the same hint set was regenerated after every
   // deploy and every idle gap — one of the ways free-tier quota disappeared.
@@ -219,7 +261,7 @@ export async function handleHintsRoute(request, env, cors, deps) {
   }
 
   const payload = {
-    contents: [{ parts: [{ text: buildPrompt({ reply, cefrLevel, scenarioTitle, recentHistory }) }] }],
+    contents: [{ parts: [{ text: buildPrompt({ reply, cefrLevel, scenarioTitle, recentHistory, nativeLang }) }] }],
     generationConfig: {
       responseMimeType: "application/json",
       responseSchema: buildResponseSchema(),
@@ -251,7 +293,7 @@ export async function handleHintsRoute(request, env, cors, deps) {
     }));
   }
 
-  const hints = selectDistinctHints(candidates);
+  const hints = selectDistinctHints(candidates, { nativeLang });
 
   if (hints.length > 0) {
     await writeAiCache(env, "hints", cacheKey, hints, { ttlSeconds: 7 * 86400 });

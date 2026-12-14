@@ -32,6 +32,17 @@ takeover vector). Until then, one strong identity provider beats two weak ones.
 
 ## Web push (a daily reminder that reaches the learner)
 
+> **BUILT 2026-12-14.** The owner asked for it and the two blockers this note
+> named are gone: the Cloudflare Worker already exists, and the promise changed
+> with the build instead of being quietly broken. What shipped: `cloudflare-push.js`
+> (VAPID ES256 + RFC 8291 `aes128gcm`, KV subscription store, hourly cron, prune on
+> 404/410), the `/push/*` routes, `public/push-sw.js`, one Settings switch that is
+> off by default, and onboarding copy that now says "only if you turn it on". The
+> two things still open: the owner must set the `VAPID_PRIVATE_KEY` secret (the
+> public half is in `wrangler.toml`), and delivery has not been seen on a real
+> phone from this repository — a push service accepting the POST is the last
+> unproven step.
+
 **What it is.** A `push` service worker subscription, VAPID keys, and a server
 that sends one Arabic message a day — "بقيت عشر دقائق اليوم" — to a phone that
 has the app installed but has not opened it. **Why it is worth considering.**

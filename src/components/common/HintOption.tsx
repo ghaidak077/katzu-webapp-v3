@@ -1,6 +1,7 @@
 import React from 'react';
 import { GermanText } from '@/components/common/GermanText';
 import { hintIntentLabel } from '@/lib/utils/hintIntents';
+import { useLanguage } from '@/lib/i18n/LanguageProvider';
 import type { ContextualHint } from '@/types/models';
 
 export interface HintOptionProps {
@@ -15,7 +16,8 @@ export interface HintOptionProps {
  * legible as *different moves* rather than four phrasings of one idea.
  */
 export const HintOption: React.FC<HintOptionProps> = ({ hint, onUse, primary = false }) => {
-  const label = hintIntentLabel(hint.intent);
+  const { uiLanguage } = useLanguage();
+  const label = hintIntentLabel(hint.intent, uiLanguage);
   return (
     <button
       onClick={onUse}
@@ -29,7 +31,12 @@ export const HintOption: React.FC<HintOptionProps> = ({ hint, onUse, primary = f
         </span>
       )}
       <GermanText className="text-primary font-bold">{hint.german}</GermanText>
-      <span className="text-micro text-text-muted font-arabic">{hint.arabic}</span>
+      <span
+        dir={uiLanguage === 'ar' ? 'rtl' : 'ltr'}
+        className={`text-micro text-text-muted ${uiLanguage === 'ar' ? 'font-arabic' : 'font-sans'}`}
+      >
+        {hint.arabic}
+      </span>
     </button>
   );
 };

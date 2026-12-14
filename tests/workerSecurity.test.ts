@@ -91,6 +91,35 @@ describe('Worker security controls', () => {
     }
   });
 
+  it('answers an expired session on /check-status with 401, not "free plan"', async () => {
+    // The old answer was `200 {active:false}`. The client stores every `checked`
+    // answer, so "your session is dead" was written down as "your subscription is
+    // over" — while `account:<sub>` in KV still said it ran for another year. A
+    // paying learner saw «الخطة المجانية» on open.
+    const env = {
+      ENVIRONMENT: 'development',
+      TEST_MODE: true,
+      GOOGLE_CLIENT_ID: 'client-id',
+      USER_PROGRESS: new MemoryKv(),
+      REDEEMED_CODES: new MemoryKv(),
+    };
+    const response = await worker.fetch(
+      new Request('https://worker.test/check-status', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer sess_expired_but_still_on_the_device',
+        },
+        body: JSON.stringify({}),
+      }),
+      env as never,
+    );
+    expect(response.status).toBe(401);
+    const body = (await response.json()) as any;
+    expect(body).toMatchObject({ code: 'UNAUTHENTICATED', active: false });
+    expect(body.reason).toBeUndefined();
+  });
+
   it('rejects bad audience, expired, and unsigned tokens', async () => {
     const env = { TEST_MODE: true, GOOGLE_CLIENT_ID: 'client-id' };
     expect(await verifyGoogleIdToken(token(validPayload({ aud: 'wrong' })), 'client-id', env)).toBeNull();
@@ -668,12 +697,20 @@ describe('maintenance kill switch and retention sweep (RC-4)', () => {
   it('ships a cron trigger, so the retention sweep is not inert (V9-2)', async () => {
     const toml = await readFile(new URL('../wrangler.toml', import.meta.url), 'utf8');
     expect(toml).toMatch(/^\s*\[triggers\]\s*$/m);
-    // Exactly one cron entry, and it must be a five-field cron expression.
+    // Two entries since the daily reminder: the nightly sweep on its own string
+    // (04:47) and the hourly reminder pass (:17). Both must be five-field cron
+    // expressions, and the sweep's must be the one the worker gates on.
     const crons = toml.match(/^\s*crons\s*=\s*\[([^\]]*)\]\s*$/m);
     expect(crons, 'no crons = [...] line in wrangler.toml').not.toBeNull();
     const entries = (crons?.[1] ?? '').match(/"[^"]+"/g) ?? [];
-    expect(entries).toHaveLength(1);
-    expect(entries[0].slice(1, -1).trim().split(/\s+/)).toHaveLength(5);
+    expect(entries).toHaveLength(2);
+    for (const entry of entries) {
+      expect(entry.slice(1, -1).trim().split(/\s+/)).toHaveLength(5);
+    }
+    const values = entries.map((entry) => entry.slice(1, -1).trim());
+    expect(values).toContain('47 4 * * *');
+    const worker = await readFile(new URL('../cloudflare-unified-worker.js', import.meta.url), 'utf8');
+    expect(worker).toContain('const SWEEP_CRON = "47 4 * * *"');
   });
 
   it('keeps the sweep route behind the admin secret', async () => {

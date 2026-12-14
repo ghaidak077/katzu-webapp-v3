@@ -67,6 +67,12 @@ export const AskKatzuScreen: React.FC<AskKatzuScreenProps> = ({ onBack, onOpenSu
 
   const level = user?.cefrLevel || 'A1';
 
+  // The answer's prose comes back in the learner's language, so direction and
+  // typeface follow the UI language instead of assuming Arabic.
+  const proseDir = uiLanguage === 'ar' ? 'rtl' : 'ltr';
+  const proseBody = uiLanguage === 'ar' ? 'kz-ar-body' : 'text-[0.9375rem] font-medium';
+  const proseMicro = uiLanguage === 'ar' ? 'kz-ar-micro' : 'text-[0.8125rem] font-medium';
+
   const ask = useCallback(async () => {
     const text = question.trim();
     if (!text || isAsking) return;
@@ -251,7 +257,7 @@ export const AskKatzuScreen: React.FC<AskKatzuScreenProps> = ({ onBack, onOpenSu
         {answer && !answer.inScope && (
           <Card className="p-3.5">
             <p className="kz-ar-caption font-bold text-kz-lavender">{t('ask.refusalTitle')}</p>
-            <p className="kz-ar-body mt-1.5 leading-relaxed text-kz-ink">{answer.refusalAr}</p>
+            <p dir={proseDir} className={`${proseBody} mt-1.5 leading-relaxed text-kz-ink`}>{answer.refusalAr}</p>
             <button
               type="button"
               onClick={() => {
@@ -276,14 +282,14 @@ export const AskKatzuScreen: React.FC<AskKatzuScreenProps> = ({ onBack, onOpenSu
                     : t('ask.explanationFallback')}
                 </span>
               </div>
-              <p className="kz-ar-body leading-relaxed text-kz-ink">{answer.explanationAr}</p>
+              <p dir={proseDir} className={`${proseBody} leading-relaxed text-kz-ink`}>{answer.explanationAr}</p>
 
               {answer.examples.length > 0 && (
                 <div className="mt-3 space-y-2 border-t border-white/[0.06] pt-3">
                   {answer.examples.map((example, index) => (
                     <div key={index}>
                       <GermanText className="font-german text-sm font-semibold text-kz-ink">{example.de}</GermanText>
-                      <p className="kz-ar-micro mt-0.5 text-kz-inkDim">{example.ar}</p>
+                      <p dir={proseDir} className={`${proseMicro} mt-0.5 text-kz-inkDim`}>{example.ar}</p>
                     </div>
                   ))}
                 </div>
@@ -309,7 +315,7 @@ export const AskKatzuScreen: React.FC<AskKatzuScreenProps> = ({ onBack, onOpenSu
                   const verdict = row?.verdict || null;
                   return (
                     <Card key={index} className="p-3.5">
-                      <p className="kz-ar-micro font-semibold text-kz-ink">{item.promptAr}</p>
+                      <p dir={proseDir} className={`${proseMicro} font-semibold text-kz-ink`}>{item.promptAr}</p>
                       {item.promptDe && (
                         <GermanText className="mt-1 block font-german text-sm text-kz-inkDim">{item.promptDe}</GermanText>
                       )}

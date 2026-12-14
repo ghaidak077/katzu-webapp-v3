@@ -41,7 +41,7 @@ export const EN: Record<ArKey, string> = {
   'onboarding.skipAll': 'Skip the questions and start now',
   'onboarding.target.title': 'Is there a date you are waiting for? (optional)',
   'onboarding.target.body':
-    'An exam, an interview or a trip — if you tell me the date I will remind you how long is left, inside the app only. No notifications, no pressure.',
+    'An exam, an interview or a trip — if you tell me the date I will remind you how long is left, inside the app only. I send no notifications unless you turn them on yourself in Settings, and there is no pressure.',
   'onboarding.target.dateLabel': 'Date',
   'onboarding.target.continueHint': 'One last question: shall I measure your level now?',
   'onboarding.target.save': 'Save preferences',
@@ -1482,6 +1482,14 @@ export const EN: Record<ArKey, string> = {
   'profile.prefs.undecided': 'Not set yet',
   'profile.prefs.targetDate': '{kind}: {date}',
   'profile.prefs.reminderCta': 'Add a daily reminder to the calendar',
+  'profile.push.title': 'A daily reminder on your phone',
+  'profile.push.body':
+    'One notification a day, and only if you have not practised yet. Nothing is sent until you turn it on, and you can turn it off at any time.',
+  'profile.push.denied':
+    'The browser did not allow notifications. Allow them for this site in the browser settings, then try again.',
+  'profile.push.unsupported':
+    'This browser does not support notifications. They work in Chrome on Android, and on iPhone once the app is added to the Home Screen.',
+  'profile.push.error': 'I could not save the reminder on the server. Check the connection and try again.',
   'profile.prefs.incomplete': 'You have not finished these questions yet — answering them makes the daily mission more accurate, and you can also take the placement check from the button below.',
   'profile.referral.title': 'Invite a friend, win together',
   'profile.referral.badge': '3 days for the first lesson · a month per subscription',

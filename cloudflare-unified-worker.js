@@ -132,6 +132,9 @@ import { handleConsentRoute, REPORT_PATH } from "./cloudflare-consent.js";
 // secret) out of the PWA entirely.
 import { handleCryptoRoutes, timingSafeEqualHex } from "./cloudflare-crypto.js";
 import { ensureContentColumns } from "./cloudflare-content-schema.js";
+// Web push (the opt-in daily reminder). VAPID signing, aes128gcm encryption and
+// the hourly send all live in ./cloudflare-push.js; this file only routes to it.
+import { handlePushRoutes, sendDueReminders } from "./cloudflare-push.js";
 import { analyticsAccountHandle } from "./cloudflare-analytics.js";
 import { mockExamBrief, mockExamInstructionForPart } from "./cloudflare-mock-exam.js";
 import { PLANS, decideMockAccess, mockDebriefAccess, catalogueFor, isRegionMismatch, regionGroupFromRequest } from "./cloudflare-pricing.js";
@@ -511,6 +514,15 @@ async function checkUserEntitlement(account, cefrLevel, env = {}, options = {}) 
           return { allowed: true, isSubscribed: true };
         }
       } catch {}
+    } else {
+      // KV lost the record — a cleared namespace, a restored snapshot from before
+      // the purchase, or a manual delete. The payment ledger in D1 still knows
+      // what this account bought, so the entitlement is rebuilt instead of a
+      // paying learner silently falling back to the free tier.
+      const rebuilt = await rebuildAccountSubscription(account, env);
+      if (rebuilt && new Date(rebuilt.expiresAt).getTime() > Date.now()) {
+        return { allowed: true, isSubscribed: true };
+      }
     }
   }
 
@@ -1835,7 +1847,27 @@ export default {
     // exists and never awaited. `handleRequest` holds the router exactly as it
     // was; this wrapper only observes.
     const startedAt = Date.now();
-    const response = await handleRequest(request, env, ctx);
+    let response;
+    try {
+      response = await handleRequest(request, env, ctx);
+    } catch (error) {
+      // Last line of defence. The router has its own try/catch, but the checks
+      // before it (origin parse, body size) run outside, and an exception there
+      // used to reach the learner as Cloudflare's HTML error page — the app shows
+      // that as "broken" and cannot read a code, so answer JSON 500 instead.
+      let path = "unknown";
+      try {
+        path = new URL(request.url).pathname;
+      } catch {}
+      console.error("[Worker Boot Error]", path, String(error?.message || error).slice(0, 200));
+      await recordError(env, null, "boot_error", path, error).catch(() => false);
+      let headers = {};
+      try {
+        headers = getCorsHeaders(request, env);
+        delete headers._corsAllowed;
+      } catch {}
+      response = json({ error: "server_error", message: "تعذّر على الخادم إكمال الطلب. جرّب مرة أخرى." }, 500, headers);
+    }
     recordRouteEvent(env, request, response, startedAt, ctx);
     return response;
   },
@@ -1844,22 +1876,42 @@ export default {
    * Retention sweep. Inert until a cron trigger is configured for this Worker;
    * until then POST /admin/sweep does the same job on demand.
    */
-  async scheduled(_event, env) {
-    const swept = await sweepExpiredRows(env);
-    console.log("[sweep]", JSON.stringify(swept));
-    await ensureTelemetryTables(env).catch(() => false);
-    // Conversation text is scrubbed at 90 days even though the metrics stay; the
-    // sweep is the job that makes the retention promise true without anyone
-    // opening the panel.
-    const telemetrySwept = await sweepConversationText(env).catch(() => ({ skipped: "error" }));
-    console.log("[sweep:telemetry]", JSON.stringify(telemetrySwept));
-    // Day 14 of a pending affiliate commission is approval day. The daily cron is
-    // what makes that true without the owner opening the dashboard; the admin
-    // read repeats it lazily so a missed cron never shows a payable row as pending.
-    const approved = await approveDueCommissions(env).catch(() => 0);
-    console.log("[affiliate]", JSON.stringify({ approved }));
+  async scheduled(event, env) {
+    // The sweep keeps its own cron string so the hourly reminder pass never pays
+    // for it; the reminder pass runs on both triggers, because 04:47 UTC is 19:00
+    // in some of the timezones a learner can be in.
+    if (!event || event.cron === SWEEP_CRON) {
+      await runRetentionSweep(env);
+    }
+    const pushed = await sendDueReminders(env, Date.now()).catch((error) => ({
+      skipped: String(error?.message || error).slice(0, 120),
+    }));
+    console.log("[push]", JSON.stringify(pushed));
   },
 };
+
+/** The cron string that owns the nightly retention sweep (wrangler.toml). */
+const SWEEP_CRON = "47 4 * * *";
+
+/**
+ * The nightly retention sweep, as one function so `scheduled` can call it only
+ * on its own trigger while the hourly reminder pass runs on every trigger.
+ */
+async function runRetentionSweep(env) {
+  const swept = await sweepExpiredRows(env);
+  console.log("[sweep]", JSON.stringify(swept));
+  await ensureTelemetryTables(env).catch(() => false);
+  // Conversation text is scrubbed at 90 days even though the metrics stay; the
+  // sweep is the job that makes the retention promise true without anyone
+  // opening the panel.
+  const telemetrySwept = await sweepConversationText(env).catch(() => ({ skipped: "error" }));
+  console.log("[sweep:telemetry]", JSON.stringify(telemetrySwept));
+  // Day 14 of a pending affiliate commission is approval day. The daily cron is
+  // what makes that true without the owner opening the dashboard; the admin
+  // read repeats it lazily so a missed cron never shows a payable row as pending.
+  const approved = await approveDueCommissions(env).catch(() => 0);
+  console.log("[affiliate]", JSON.stringify({ approved }));
+}
 
 /**
  * The worker router. Split out of the default export so the exported `fetch`
@@ -2067,6 +2119,19 @@ async function handleRequest(request, env, ctx) {
       }
 
       // --- User & Account Operations ---
+      // --- Daily reminder (web push) ---
+      // All three routes require a session token: a subscription belongs to an
+      // account, and an anonymous write here would let anyone store an endpoint
+      // that the hourly cron later fetches.
+      if (
+        url.pathname === "/push/subscribe" ||
+        url.pathname === "/push/unsubscribe" ||
+        url.pathname === "/push/status"
+      ) {
+        return await handlePushRoutes(url, request, env, cors, {
+          authenticate: async (token) => verifyGoogleIdToken(token, env.GOOGLE_CLIENT_ID, env),
+        });
+      }
       if (url.pathname === "/user/delete" && request.method === "POST") {
         return await handleDeleteUser(request, env, cors);
       }
@@ -3186,7 +3251,20 @@ async function handleCheckStatus(request, env, cors) {
 
   const account = await verifyGoogleIdToken(idToken, env.GOOGLE_CLIENT_ID, env);
   if (!account) {
-    return json({ active: false, days_remaining: 0, server_time: now.toISOString(), reason: "invalid_id_token" }, 200, cors);
+    // A dead or expired session is NOT an answer about the plan.
+    //
+    // This used to answer `200 {active:false}`. The app reads `res.ok` as "the
+    // server answered", stored `isSubscriptionActive: false`, and a learner whose
+    // paid subscription runs to 2027 saw «الخطة المجانية» the moment their 30-day
+    // session token expired — while `account:<sub>` in KV was untouched. The same
+    // class of bug the progress routes were fixed for (they answered 200 with an
+    // error body and the retry queue threw the payload away). Only a real answer
+    // may change what the app believes about an entitlement.
+    return json(
+      { error: "invalid_id_token", code: "UNAUTHENTICATED", active: false },
+      401,
+      cors,
+    );
   }
 
   // V31: the paywall states how many free conversations are left, so the number
@@ -3201,7 +3279,14 @@ async function handleCheckStatus(request, env, cors) {
     : null;
 
   const accountKey = `account:${account.sub}`;
-  const raw = await env.REDEEMED_CODES.get(accountKey);
+  let raw = await env.REDEEMED_CODES.get(accountKey);
+  if (!raw) {
+    // The subscription's only home used to be this KV key. If it is gone, the D1
+    // payment ledger rebuilds it (see rebuildAccountSubscription) — the answer is
+    // then the rebuilt plan, not "free", and the KV record is written back.
+    const rebuilt = await rebuildAccountSubscription(account, env);
+    if (rebuilt) raw = JSON.stringify(rebuilt);
+  }
   if (!raw) {
     return json({
       active: false,
@@ -4173,7 +4258,11 @@ async function verifyGoogleIdToken(idToken, expectedClientId, env = {}) {
 
   // 6. Cryptographic tokeninfo verification via Google OAuth2 endpoint
   try {
-    const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
+    // Bounded: a stalled Google must fail this one sign-in, not hold the
+    // learner's request open until the Worker's own timeout kills it.
+    const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`, {
+      signal: typeof AbortSignal?.timeout === "function" ? AbortSignal.timeout(5000) : undefined,
+    });
     if (!res.ok) return null;
     const data = await res.json();
     if (expectedClientId && data.aud !== expectedClientId) return null;
@@ -4185,6 +4274,100 @@ async function verifyGoogleIdToken(idToken, expectedClientId, env = {}) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Rebuild one account's subscription from the ledgers that cannot be lost with a
+ * cache.
+ *
+ * WHERE A PLAN REALLY LIVES
+ * `REDEEMED_CODES.account:<sub>` is what every entitlement check reads, but it is
+ * a KV cache-shaped record with no history: a cleared namespace, a snapshot
+ * restored from before the purchase, or a stray delete turns a paying learner
+ * into a free one with no trace. The payments themselves are append-only in D1:
+ * `redeemed_codes_ledger` (one row per code, with months and date),
+ * `referral_payouts` (one Pro month to the inviter per verified purchase) and
+ * `referral_lesson_payouts` (three days to both sides on a first lesson).
+ *
+ * This replays those rows in time order and writes the answer back to KV, so the
+ * next read is cheap again. It runs ONLY when the KV record is missing: an
+ * existing record is never overwritten by a replay, because a replay is a floor,
+ * not a truth — an admin extension has no ledger row and must not be erased.
+ *
+ * Exported so a test can pin the replay without a live Worker.
+ */
+export async function rebuildAccountSubscription(account, env) {
+  const sub = account?.sub;
+  if (!sub || !env?.DB || !env?.REDEEMED_CODES) return null;
+  // Never overwrite a record that exists: a replay is a floor, and an admin
+  // extension has no ledger row — this must not be able to erase one.
+  try {
+    if (await env.REDEEMED_CODES.get(`account:${sub}`)) return null;
+  } catch {
+    return null;
+  }
+  try {
+    if (!(await ensureLedgerTables(env))) return null;
+  } catch {
+    return null;
+  }
+
+  const grants = [];
+  try {
+    const codes = await env.DB.prepare(
+      "SELECT months, redeemed_at FROM redeemed_codes_ledger WHERE account_id = ?"
+    ).bind(sub).all();
+    for (const row of codes?.results || []) {
+      const months = Number(row.months) || 0;
+      if (months > 0) grants.push({ at: row.redeemed_at, months, days: 0 });
+    }
+
+    const purchases = await env.DB.prepare(
+      "SELECT awarded_at FROM referral_payouts WHERE inviter_account_id = ?"
+    ).bind(sub).all();
+    for (const row of purchases?.results || []) {
+      grants.push({ at: row.awarded_at, months: REFERRAL_REWARD_MONTHS, days: 0 });
+    }
+
+    const lessons = await env.DB.prepare(
+      "SELECT awarded_at FROM referral_lesson_payouts WHERE inviter_account_id = ? OR invited_account_id = ?"
+    ).bind(sub, sub).all();
+    for (const row of lessons?.results || []) {
+      grants.push({ at: row.awarded_at, months: 0, days: REFERRAL_LESSON_REWARD_DAYS });
+    }
+  } catch {
+    return null;
+  }
+  if (!grants.length) return null;
+
+  // Each grant starts from the later of its own date and the end of the window the
+  // previous grant left. Two codes bought months apart stack, exactly as /verify
+  // would have stacked them.
+  grants.sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
+  let expiresMs = 0;
+  for (const grant of grants) {
+    const at = new Date(grant.at).getTime();
+    const base = Math.max(expiresMs, Number.isFinite(at) ? at : 0);
+    const date = new Date(base);
+    if (grant.months) date.setUTCMonth(date.getUTCMonth() + grant.months);
+    if (grant.days) date.setUTCDate(date.getUTCDate() + grant.days);
+    expiresMs = date.getTime();
+  }
+  if (!Number.isFinite(expiresMs) || expiresMs <= 0) return null;
+
+  const record = {
+    email: account.email || "",
+    expiresAt: new Date(expiresMs).toISOString(),
+    updatedAt: new Date().toISOString(),
+    rebuilt_from_ledger: true,
+  };
+  try {
+    await env.REDEEMED_CODES.put(`account:${sub}`, JSON.stringify(record));
+  } catch {
+    // The answer is still true for this request even if the write fails.
+  }
+  console.log("[entitlement:rebuild]", JSON.stringify({ sub, expiresAt: record.expiresAt, grants: grants.length }));
+  return record;
 }
 
 function addMonthsIso(existingIso, months) {

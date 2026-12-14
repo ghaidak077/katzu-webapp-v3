@@ -714,8 +714,11 @@ export function useLiveConversation({
             german: res.lemma || cleaned,
             article: '',
             plural: '',
-            translation_ar: res.ar,
-            translation_en: '',
+            // `res.ar` is the server's field name; the answer is already written
+            // in the learner's UI language.
+            translation_ar: uiLanguage === 'ar' ? res.ar : '',
+            translation_en: uiLanguage === 'en' ? res.ar : '',
+            translation_id: uiLanguage === 'id' ? res.ar : '',
             example_de: '',
             example_ar: '',
             part_of_speech: res.pos,

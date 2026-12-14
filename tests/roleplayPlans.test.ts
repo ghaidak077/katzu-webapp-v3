@@ -163,7 +163,8 @@ describe('the v8 prompt carries the rules the product depends on', () => {
   });
 
   it('is versioned', () => {
-    expect(ROLEPLAY_PROMPT_VERSION).toBe(11);
+    // v12: the prompt can be written in the learner's language; Arabic is unchanged.
+    expect(ROLEPLAY_PROMPT_VERSION).toBe(12);
   });
 
   it('states the meaning rule with the exact production example', () => {

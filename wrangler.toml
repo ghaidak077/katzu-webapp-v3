@@ -125,6 +125,23 @@ MAINTENANCE_MODE = "off"
 # Off by default is the privacy default; this value is a plain, reviewable var
 # on purpose, the same as MAINTENANCE_MODE.
 CONVERSATION_LOGGING = "on"
+# ---------------------------------------------------------------------------
+# Daily reminder (web push)
+#
+# VAPID_PUBLIC_KEY is the public half of the keypair that signs each push. It is
+# a plain var on purpose: every browser needs it to subscribe, so it ships to the
+# client anyway, and living in git is what makes a rotation reviewable. It must
+# stay byte-identical to VITE_VAPID_PUBLIC_KEY in the app build, or a browser
+# subscribes with one key and the worker signs with another and every push is
+# rejected by the push service.
+#
+# VAPID_PRIVATE_KEY is the SECRET half and is never in this file. Set it once:
+#   npx wrangler secret put VAPID_PRIVATE_KEY
+# An unset key is not an error: the hourly cron logs skipped:"no_vapid_keys" and
+# sends nothing, and /push/subscribe still stores a subscription for later.
+VAPID_PUBLIC_KEY = "BLj1Cit-J6wLQcE9poiOgdqBI8WXOc5OyY_tWhMjd1RNQb0lDI-30fdLFBxRcAmz4HqytzPRQRBxTRtf5wePwAw"
+# Who is sending. A push service uses this to contact the sender about abuse.
+VAPID_SUBJECT = "mailto:ghaidakalosh008@gmail.com"
 
 # ---------------------------------------------------------------------------
 # Crypto sales — NOWPayments (one-off purchase of an N-month activation code)
@@ -168,4 +185,10 @@ PUBLIC_APP_URL = ""
 # and POST /admin/sweep has to be run by hand.
 # ---------------------------------------------------------------------------
 [triggers]
-crons = ["17 4 * * *"]
+# Two triggers, one handler (cloudflare-unified-worker.js `scheduled`).
+#   47 4 * * *  the nightly retention sweep — and nothing else, so an hourly pass
+#               never pays for D1 deletes.
+#   17 * * * *  the daily reminder: one pass an hour, matching each stored
+#               `hour_utc`, so a learner is reminded at their own 19:00.
+# Removing the hourly line stops every reminder without touching the app.
+crons = ["47 4 * * *", "17 * * * *"]

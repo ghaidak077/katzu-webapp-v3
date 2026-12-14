@@ -21,6 +21,8 @@
  * rather than a silently empty result.
  */
 
+import { TURN_NATIVE_LANGUAGES, resolveNativeLang } from "./cloudflare-ai-chat.js";
+
 /** Exam-shaped task types, from the easiest to the one a B2 learner must survive. */
 export const WRITING_TASK_TYPES = ["short_message", "appointment_request", "formal_email", "complaint"];
 
@@ -45,6 +47,20 @@ const MAX_TITLE_CHARS = 120;
 export const RUBRIC_DIMENSIONS = ["task", "coherence", "grammar", "vocabulary"];
 
 const ARABIC_RE = /[\u0600-\u06FF]/;
+/** A Latin-script letter: English and Indonesian both live here. */
+const LATIN_PROSE_RE = /[A-Za-z\u00C0-\u024F]/;
+
+/**
+ * Is this learner-facing prose written in the learner's language?
+ *
+ * Arabic keeps the script check that was always here; English and Indonesian
+ * require Latin letters and no Arabic. A teacher's note the learner cannot read
+ * is a lost correction, so the gate is on the language, not on non-emptiness.
+ */
+function proseIsInLanguage(text, nativeLang) {
+  if (nativeLang === "ar") return ARABIC_RE.test(text);
+  return LATIN_PROSE_RE.test(text) && !ARABIC_RE.test(text);
+}
 
 /**
  * The task a level is ready for. Deterministic and shared with the client's
@@ -102,12 +118,15 @@ export function normalizeTargetPhrases(phrases) {
   return kept;
 }
 
-export function buildWritingPrompt({ level, taskType, scenarioTitle, targetPhrases, text }) {
+export function buildWritingPrompt({ level, taskType, scenarioTitle, targetPhrases, text, nativeLang = "ar" }) {
   const definition = TASK_DEFINITIONS[taskType] || TASK_DEFINITIONS.short_message;
   const phraseLine = targetPhrases.length
     ? `Vocabulary the learner has been studying (they were asked to use it, but using it badly is fine): ${JSON.stringify(targetPhrases)}.`
     : "The learner has been studying this topic's vocabulary.";
 
+  // The Arabic branch is the shipped prompt, character for character. Do not
+  // merge the two templates: `tests/arabicPrompts.test.ts` pins these bytes.
+  if (nativeLang === "ar") {
   return `You are a German teacher marking a written task from an Arabic-speaking learner at CEFR ${level}.
 Task: write ${definition}.
 Topic / situation: ${scenarioTitle}.
@@ -136,6 +155,37 @@ Respond strictly in JSON:
 { "scores": { "task": number, "coherence": number, "grammar": number, "vocabulary": number },
   "corrected_de": "string", "summary_ar": "string",
   "mistakes": [ { "original": "string", "corrected": "string", "rule_de": "string", "explanation_ar": "string" } ] }`;
+  }
+  const N = TURN_NATIVE_LANGUAGES[nativeLang] || TURN_NATIVE_LANGUAGES.ar;
+  return `You are a German teacher marking a written task from an ${N.coach} learner at CEFR ${level}.
+Task: write ${definition}.
+Topic / situation: ${scenarioTitle}.
+${phraseLine}
+
+The learner wrote:
+"""
+${text}
+"""
+
+Mark it honestly against the four rubric dimensions, each 0-${MAX_SCORE}:
+- task: did they do what was asked, at the right level of formality, with the content the situation needs?
+- coherence: is it organised and connected (greeting/closing where the task needs them, order of information)?
+- grammar: cases, verb position, conjugation, agreement.
+- vocabulary: is the word choice right for the situation, or is it vague/wrong?
+
+Rules:
+- Correct real errors. Do NOT rewrite correct German into your own style, and do not invent errors to look thorough.
+- corrected_de is the learner's text with the errors fixed — same meaning, same length, not an upgrade.
+- Every entry in mistakes must quote the learner's exact words in original, give the fixed German in corrected, name the rule in rule_de (short, e.g. "Akkusativ nach 'für'"), and explain it in explanation_ar the way a patient teacher speaking ${N.adjective} would — in ${N.adjective} only, never Arabic.
+- Report at most ${MAX_WRITING_MISTAKES} mistakes — the ones that matter most at ${level}, not every comma.
+- summary_ar: 1-2 sentences in ${N.adjective} telling the learner what they already do well and what to fix first. Address them directly.
+- Never transliterate German words; use the established ${N.adjective} term.
+- If the learner wrote something unrelated to the task or in the wrong language, say so in summary_ar and score task accordingly.
+Respond strictly in JSON:
+{ "scores": { "task": number, "coherence": number, "grammar": number, "vocabulary": number },
+  "corrected_de": "string", "summary_ar": "string",
+  "mistakes": [ { "original": "string", "corrected": "string", "rule_de": "string", "explanation_ar": "string" } ] }
+The keys named *_ar are wire contracts with the app; every VALUE in them must be ${N.adjective}.`;
 }
 
 export function buildWritingResponseSchema() {
@@ -177,7 +227,7 @@ export function buildWritingResponseSchema() {
  * showing a score the model never gave would be the exact dishonesty this app is
  * built to avoid. Percent is computed here so there is one definition of it.
  */
-export function normalizeWritingFeedback(raw) {
+export function normalizeWritingFeedback(raw, { nativeLang = "ar" } = {}) {
   const parsed = raw && typeof raw === "object" ? raw : null;
   if (!parsed) return null;
 
@@ -209,7 +259,7 @@ export function normalizeWritingFeedback(raw) {
     // not scored as if the other two were zero.
     percent: Math.round((scored.reduce((sum, key) => sum + scores[key], 0) / (scored.length * MAX_SCORE)) * 100),
     correctedDe: cleanText(parsed.corrected_de || parsed.correctedDe, MAX_WRITING_CHARS * 2),
-    summaryAr: ARABIC_RE.test(summaryAr) ? summaryAr : "",
+    summaryAr: proseIsInLanguage(summaryAr, nativeLang) ? summaryAr : "",
     mistakes,
   };
 }
@@ -233,6 +283,9 @@ export async function handleWritingRoute(request, env, cors, deps) {
   const body = await request.json().catch(() => null);
   const text = cleanText(body?.text, MAX_WRITING_CHARS + 1);
   const level = String(body?.cefr_level || "A1").toUpperCase();
+  // The learner's own language, from the one resolver every AI route shares
+  // (unknown → Arabic, the language the product shipped with).
+  const nativeLang = resolveNativeLang(body);
 
   // Writing is part of the trial, not an exemption from it: once the three free
   // sessions are used, Schreiben opens the same Pro paywall as the rest of the
@@ -289,6 +342,7 @@ export async function handleWritingRoute(request, env, cors, deps) {
     scenarioTitle: cleanText(body?.scenario_title, MAX_TITLE_CHARS),
     targetPhrases: normalizeTargetPhrases(body?.target_phrases),
     text,
+    nativeLang,
   });
 
   let raw;
@@ -310,7 +364,7 @@ export async function handleWritingRoute(request, env, cors, deps) {
     }, 502, cors);
   }
 
-  const feedback = normalizeWritingFeedback(cleanJson(raw));
+  const feedback = normalizeWritingFeedback(cleanJson(raw), { nativeLang });
   if (!feedback) {
     return json({
       error: "ai_error",

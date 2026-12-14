@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { WorkerClient, mapRedemptionReasonToArabic } from '../src/lib/api/workerClient';
+import { reconcileEntitlement } from '../src/lib/entitlement/reconcile';
 
 describe('WorkerClient API Contract Integration', () => {
   let client: WorkerClient;
@@ -194,6 +195,8 @@ describe('WorkerClient API Contract Integration', () => {
         { role: 'model', text: 'five' },
       ],
       mode: 'hints',
+      // The glosses come back in the learner's own language (Arabic by default).
+      native_lang: 'ar',
     });
 
     expect(hints.length).toBe(2);
@@ -262,6 +265,26 @@ describe('WorkerClient API Contract Integration', () => {
     expect(status.active).toBe(true);
     expect(status.daysRemaining).toBe(45);
     expect(status.expiresAt).toBe('2026-05-30T12:00:00.000Z');
+  });
+
+  it('never downgrades a paid plan when /check-status answers 200 with an error body', async () => {
+    // A dead 30-day session used to arrive as `200 {active:false, reason}`. `res.ok`
+    // alone made that look like an answer, so a learner whose subscription ran to
+    // 2027 was shown the free plan the day the token expired.
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ active: false, reason: 'invalid_id_token' }),
+    });
+    const status = await client.checkSubscriptionStatus('sess_expired_session_token');
+    expect(status.checked).toBe(false);
+    // The stored plan stands, because an unanswered question changes nothing.
+    expect(
+      reconcileEntitlement(status, {
+        isSubscriptionActive: true,
+        subscriptionExpiresAt: '2027-09-25T09:28:05.082Z',
+      }),
+    ).toBeNull();
   });
 
   it('handles edge-cached translation via /ai/translate', async () => {

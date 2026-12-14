@@ -13,6 +13,12 @@
  * mirror means the second tap on the same device does not even hit the network.
  */
 
+/**
+ * A dictionary answer for one word.
+ *
+ * `ar` is the server's field name, kept as a wire contract; its VALUE is the
+ * meaning in the learner's own language (`language` on the lookup).
+ */
 export type LexemeEntry = { ar: string; pos: string; level: string; lemma: string };
 
 export type LexemeLookupResult =
@@ -49,6 +55,16 @@ export function lexemeStemKey(key: string): string {
   return stem;
 }
 
+/**
+ * One word holds one answer per language. `ar` keeps the key the shipped build
+ * already wrote to, so a device's existing Arabic entries still resolve.
+ */
+function storeKey(word: string, language: string): string {
+  const stem = lexemeStemKey(lexemeLocalKey(word));
+  if (!stem) return '';
+  return language === 'ar' ? stem : `${language}:${stem}`;
+}
+
 function readStore(): Record<string, LexemeEntry> {
   try {
     const raw = localStorage.getItem(LEXEME_CACHE_KEY);
@@ -59,15 +75,15 @@ function readStore(): Record<string, LexemeEntry> {
   }
 }
 
-export function readLexemeCache(word: string): LexemeEntry | null {
-  const key = lexemeStemKey(lexemeLocalKey(word));
+export function readLexemeCache(word: string, language: string = 'ar'): LexemeEntry | null {
+  const key = storeKey(word, language);
   if (!key) return null;
   const entry = readStore()[key];
   return entry && typeof entry.ar === 'string' && entry.ar.trim() ? entry : null;
 }
 
-export function writeLexemeCache(word: string, entry: LexemeEntry): void {
-  const key = lexemeStemKey(lexemeLocalKey(word));
+export function writeLexemeCache(word: string, entry: LexemeEntry, language: string = 'ar'): void {
+  const key = storeKey(word, language);
   if (!key) return;
   try {
     const store = readStore();
@@ -93,11 +109,12 @@ export async function lookupLexeme(
   word: string,
   cefrLevel: string,
   fetchJson: (word: string, level: string) => Promise<{ status: number; body: any }>,
+  language: string = 'ar',
 ): Promise<LexemeLookupResult> {
   const key = lexemeLocalKey(word);
   if (!key) return { ok: false, code: 'BAD_WORD', error: 'لم نتعرف على كلمة ألمانية هنا.' };
 
-  const cached = readLexemeCache(word);
+  const cached = readLexemeCache(word, language);
   if (cached) return { ok: true, ...cached };
 
   try {
@@ -109,7 +126,7 @@ export async function lookupLexeme(
         level: String(body.level || cefrLevel),
         lemma: String(body.lemma || key),
       };
-      writeLexemeCache(word, entry);
+      writeLexemeCache(word, entry, language);
       return { ok: true, ...entry };
     }
     if (status === 429) return { ok: false, code: 'RATE_LIMITED', error: 'وصلت إلى الحد الآن. جرّب بعد دقيقة.' };

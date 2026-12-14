@@ -215,7 +215,7 @@ export const ConversationDock: React.FC<ConversationDockProps> = ({
           onChange={(e) => onInputTextChange(e.target.value)}
           onKeyDown={(e) => onInputKeyDown(e.key)}
           style={{ fieldSizing: 'content' } as React.CSSProperties}
-          className="max-h-24 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-3 font-german text-base leading-tight text-kz-ink placeholder:font-arabic placeholder:text-sm placeholder:text-kz-inkFaint"
+          className="max-h-24 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-3 font-german text-base leading-tight text-kz-ink placeholder:text-sm placeholder:text-kz-inkFaint"
         />
 
         {/* Dynamic action button: the orb while the field is empty, the send plane

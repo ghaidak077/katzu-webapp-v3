@@ -37,5 +37,5 @@ All 55 vocabulary rows, 55 phrases, 6 scenarios × 5 openers and 8 grammar rows 
 1. **The A0 openers of `banking_first_visit` and `letters_and_forms`** — is `Ich helfe Ihnen. Was brauchen Sie?` the right register for a bank clerk, and is the form-filling opener natural for a German Sachbearbeiter?
 2. **The four Arabic grammar explanations** (`g_a0_*`) — these teach actively; a subtly wrong explanation (especially the möchte modal-verb one) reaches every A0 learner.
 3. **Articles and plurals of the 55 headwords** — one pass with a dictionary; the plurals were checked but a native eye catches what automation cannot.
-4. **The `Guten Tag`/`Guten Morgen`/`Guten Abend` Arabic glosses** — the register of time-of-day greetings in MSA (نهارك سعيد vs الطاب يومك) is a style decision worth a native second opinion.
+4. **The `Guten Tag`/`Guten Morgen`/`Guten Abend` Arabic glosses** — the register of time-of-day greetings in MSA (نهارك سعيد vs النهارك سعيد) is a style decision worth a native second opinion.
 5. **The du/Sie split across scenes** — friend/café scenes use du, bank/forms/train scenes use Sie; confirm the café persona speaking du matches the existing `cafe_order` scenario's convention.

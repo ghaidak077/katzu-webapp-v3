@@ -125,7 +125,8 @@ test('a row opens its three stages and starts the recommended one', async ({ pag
   await expect(page.getByRole('dialog')).toContainText('مع مساعدة');
   await expect(page.getByRole('dialog')).toContainText('وحدك');
   await expect(page.getByRole('dialog')).toContainText('المقترحة');
-  await expect(start).toHaveAttribute('aria-label', /^ابدأ (دراسة|مع مساعدة|وحدك)/);
+  // The button names the situation it opens, then the stage: «ابدأ {العنوان} — دراسة».
+  await expect(start).toHaveAttribute('aria-label', /^ابدأ .+ — (دراسة|مع مساعدة|وحدك)$/);
 
   await start.click();
   await expect(page).toHaveURL(/\/scenario\/[^/]+\/story/);

@@ -254,11 +254,17 @@ const ConversationMessageBase: React.FC<ConversationMessageProps> = ({
             </div>
           )}
 
-          {/* The Arabic, collapsed by default (unless the global toggle is on). A
-              height animation, not a divider: the bubble grows to make room. */}
+          {/* The learner's-language gloss, collapsed by default (unless the global
+              toggle is on). A height animation, not a divider: the bubble grows to
+              make room. The field keeps its historical name, but the text is
+              whatever language the learner reads — so direction and typeface
+              follow it instead of assuming Arabic. */}
           {showHelp && isKatzu && message.arabicTranslation && (
             <div className="kz-translation mt-0" data-open={isTranslationVisible || undefined}>
-              <p dir="rtl" className="min-h-0 pt-2 kz-ar-caption leading-relaxed text-kz-inkDim">
+              <p
+                dir={uiLanguage === 'ar' ? 'rtl' : 'ltr'}
+                className={`min-h-0 pt-2 leading-relaxed text-kz-inkDim ${uiLanguage === 'ar' ? 'kz-ar-caption' : 'text-[0.8125rem] font-medium'}`}
+              >
                 {message.arabicTranslation}
               </p>
             </div>

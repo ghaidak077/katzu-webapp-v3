@@ -478,11 +478,14 @@ const MockShell: React.FC<{ titleAr: string; onExit: () => void; children: React
   <div className="min-h-screen bg-black px-4 py-6 text-kz-ink">
     <div className="mx-auto max-w-md space-y-3">
       <div className="flex items-center justify-between">
-        <h1 className="kz-ar-title font-bold">{titleAr}</h1>
+        <h1 className="kz-ar-title min-w-0 font-bold">{titleAr}</h1>
         <button
           type="button"
           onClick={onExit}
-          className="kz-ar-micro min-h-touch rounded-2xl border border-white/10 px-3 py-2 text-kz-inkDim"
+          /* `shrink-0` + `whitespace-nowrap`: in the flex row this pill was the
+             item that gave way when the Arabic title grew, so the label wrapped
+             inside a 32px-tall box and «إغلاق» clipped out of its own border. */
+          className="kz-ar-micro min-h-touch shrink-0 whitespace-nowrap rounded-2xl border border-white/10 px-3 py-2 text-kz-inkDim"
         >
           {translate(readStoredUiLanguage() ?? 'ar', 'mock.close')}
         </button>

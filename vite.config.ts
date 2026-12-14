@@ -110,6 +110,11 @@ export const pwaOptions = {
     // itself; `applyPendingUpdate` does.
     skipWaiting: false,
     clientsClaim: true,
+    // The push half of the worker (public/push-sw.js) is appended to the
+    // generated `sw.js`. It has to be its own file: the generated worker is
+    // rebuilt on every deploy, so a hand-edited handler would be erased, while a
+    // phone that already installed the app keeps its older shell for days.
+    importScripts: ['push-sw.js'],
     // `webp` is here for the hero (`assets/mascot/katzu_welcome.webp`, the one
     // painted sticker the app renders at full width): without it the precache
     // would ship a hero that only exists online, and a cold offline open would

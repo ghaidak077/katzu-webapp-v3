@@ -3,7 +3,7 @@ import { KatzuMascot } from '@/components/common/KatzuMascot';
 import { GoogleSignInButton } from '@/components/common/GoogleMark';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
-import { db } from '@/lib/db/katzuDb';
+import { db, initializeDatabaseSeed } from '@/lib/db/katzuDb';
 import { logError } from '@/lib/utils/diagnostics';
 import { Sparkles, ArrowLeft } from 'lucide-react';
 import { LanguageSwitch } from '@/components/common/LanguageSwitch';
@@ -43,6 +43,11 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onGoToSignIn }) =>
   const handleStart = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      // This screen paints before the first-run seed finishes (it does not need
+      // the database to be read), so the row may not exist yet on a fast tap.
+      // `initializeDatabaseSeed` is idempotent: here it is a no-op once the
+      // shell's own call has finished, and it creates the row otherwise.
+      await initializeDatabaseSeed();
       await db.users.update('current_user', {
         displayName: t('welcome.defaultName'),
         updatedAt: Date.now(),

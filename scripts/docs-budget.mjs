@@ -36,6 +36,12 @@ export const BUDGETS_KB = {
   'docs/agent/EXPERIENCE-AUDIT-V31.md': 28,
   'docs/LAUNCH-CHECKLIST.md': 27,
   'docs/agent/LAUNCH-STATUS.md': 25,
+  // The readiness audit that used to fill LAUNCH-STATUS.md. Append-only history:
+  // closed records go here instead of growing the live page past its cap.
+  'docs/agent/ARCHIVE-LAUNCH-STATUS.md': 30,
+  // The map of what may never be lost, how each fact is protected, and the
+  // restore order. Read before a restore or a schema migration.
+  'docs/agent/DATA-SAFETY.md': 16,
   'docs/current-state.md': 24,
   // The admin inspection report is read by the owner and by whoever changes the panel, not
   // loaded at session start; its content-parity and internal-API tables are the reference for

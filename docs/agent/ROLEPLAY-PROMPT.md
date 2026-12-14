@@ -1,4 +1,4 @@
-# The conversation prompt (roleplay turn, v11)
+# The conversation prompt (roleplay turn, v12)
 
 One prompt, one call, one version. Every ordinary practice conversation — all 49 served
 scenarios — is this prompt plus the scene's plan plus the last six turns. There is no script,
@@ -9,6 +9,14 @@ no beat list, no answer bank and no local answer matcher.
 (`fix_reason_ar`), the objective list (`objectives_done`), the close flag, and the learner's next
 sentence (`hint_de`/`hint_ar`). There is no second call for a hint, no suggestions panel and no
 scene-question appender.
+
+**Language (v12).** The prompt is written in the learner's UI language. `nativeLang` (default
+`ar`, resolved by `resolveNativeLang` in `cloudflare-ai-chat.js`) selects the prose, the three
+worked turns and the language of the learner-facing fields (`reply_ar`, `fix_reason_ar`,
+`hint_ar`). Arabic is byte-identical to v11 — the builder was diffed against the previous file
+over every plan, level and objectives-done combination, and `tests/aiNativeLanguage.test.ts`
+holds the route-level contract. English and Indonesian use `NATIVE_ROLEPLAY_PROSE` plus their own
+example set; field NAMES never change, because they are the wire contract the client parses.
 
 **There is no authored or offline fallback for persona replies.** The persona bubble is either the
 shipped opener (stored scenario content) or a real model answer. `tests/noFallbackPersona.test.ts`

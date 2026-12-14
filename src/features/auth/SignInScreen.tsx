@@ -95,7 +95,11 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({
           t(mode === 'signup' ? 'signin.googleSignup' : 'welcome.continueWithGoogle'),
         );
         window.google.accounts.id.renderButton(container, {
-          theme: 'filled_black',
+          // `outline`, not `filled_black`: the page is black, so a black button
+          // with white text had no visible edge — the first control of the
+          // funnel read as a grey rectangle. Outline keeps Google's spec and a
+          // white surface that the black page can frame.
+          theme: 'outline',
           size: 'large',
           shape: 'pill',
           width: 280,

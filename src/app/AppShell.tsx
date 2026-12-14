@@ -201,9 +201,22 @@ export function AppShell() {
       .then(() => suppressInvalidReviewItems())
       .then(() => {
         if (!isMounted) return;
-        workerClient.fetchScenarios();
-        workerClient.fetchVocabulary();
-        workerClient.fetchGrammar();
+        /*
+         * The three content refreshes are next-open work, not first-paint work:
+         * nothing on screen waits for them, and started at once they compete with
+         * the first taps for the same main thread and bandwidth. They run when the
+         * main thread is idle (with a timeout so a busy device still gets them),
+         * which keeps the front door fast without ever leaving the cache stale.
+         */
+        const refreshContent = () => {
+          if (!isMounted) return;
+          workerClient.fetchScenarios();
+          workerClient.fetchVocabulary();
+          workerClient.fetchGrammar();
+        };
+        const idle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
+        if (typeof idle === 'function') idle(refreshContent, { timeout: 4000 });
+        else setTimeout(refreshContent, 1200);
       })
       .catch((error) => {
         console.warn('Database initialization error:', error);
@@ -259,7 +272,19 @@ export function AppShell() {
   const isAuthResolved = !isAuthLoading && user !== undefined;
   const isAuthenticated = user?.isLoggedIn === true;
 
-  if (!isAuthResolved) {
+  /**
+   * The two doors a stranger can stand at without a database.
+   *
+   * `/welcome` and `/delete-account` read nothing from IndexedDB to paint, so
+   * they must not queue behind the first-run seed — measured on production, a
+   * cold `/welcome` painted nothing until the seed finished, which is the exact
+   * screen where a stranger decides whether to stay. Everything else keeps the
+   * gate: a signed-in route genuinely needs the `current_user` row to know who
+   * is asking.
+   */
+  const frontDoor = location.pathname === '/welcome' || location.pathname === '/delete-account';
+
+  if (!frontDoor && !isAuthResolved) {
     return (
       <div
         className="min-h-screen bg-black text-text-primary flex items-center justify-center"

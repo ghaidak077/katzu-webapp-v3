@@ -39,6 +39,7 @@
     "tail:worker": "wrangler tail",
     "test:smoke:token-hygiene": "node scripts/smoke-token-hygiene.cjs",
     "ledger:archive": "node scripts/archive-ledger-rows.mjs",
+    "backup:data": "node scripts/backup-data.mjs",
     "eval:chat": "node scripts/eval-chat.mjs",
     "qa:chat": "node scripts/qa/run.mjs",
     "qa:chat:calibrate": "node scripts/qa/calibrate.mjs",
@@ -61,7 +62,7 @@
     "ogl": "^1.0.11",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^7.3.0",
+    "react-router-dom": "^7.18.7",
     "tailwind-merge": "^3.0.2"
   },
   "devDependencies": {

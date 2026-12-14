@@ -71,6 +71,10 @@ function verdict(percent: number, language: UiLanguage): string {
  */
 export const WritingScreen: React.FC<WritingScreenProps> = ({ onBack, onOpenSubscription }) => {
   const { t, uiLanguage } = useLanguage();
+  // The teacher's note and every correction reason come back in the learner's
+  // language, so their direction and typeface follow the UI language.
+  const proseDir = uiLanguage === 'ar' ? 'rtl' : 'ltr';
+  const noteFont = uiLanguage === 'ar' ? 'font-arabic' : 'font-medium';
   const user = useLiveQuery(() => db.users.get('current_user'));
   const trainings = useLiveQuery(() => db.scenario_training.toArray());
   const scenarios = useLiveQuery(() => db.scenarios.toArray());
@@ -239,7 +243,7 @@ export const WritingScreen: React.FC<WritingScreenProps> = ({ onBack, onOpenSubs
         {feedback.summaryAr && (
           <Card className="p-4 mb-4">
             <h3 className="text-xs font-bold font-arabic text-text-secondary mb-2">{t('writing.teacherNote')}</h3>
-            <p className="text-xs font-arabic leading-relaxed">{feedback.summaryAr}</p>
+            <p dir={proseDir} className={`text-xs ${noteFont} leading-relaxed`}>{feedback.summaryAr}</p>
           </Card>
         )}
 
@@ -280,7 +284,7 @@ export const WritingScreen: React.FC<WritingScreenProps> = ({ onBack, onOpenSubs
                       {mistake.corrected}
                     </span>
                   </div>
-                  <p className="mt-2 text-micro font-arabic text-text-secondary leading-relaxed">
+                  <p dir={proseDir} className={`mt-2 text-micro ${noteFont} text-text-secondary leading-relaxed`}>
                     {mistake.ruleDe && <span className="text-status-learning">{mistake.ruleDe} — </span>}
                     {mistake.explanationAr}
                   </p>

@@ -41,7 +41,7 @@ export const ID: Record<ArKey, string> = {
   'onboarding.skipAll': 'Lewati pertanyaannya dan mulai sekarang',
   'onboarding.target.title': 'Ada tanggal yang kamu tunggu? (opsional)',
   'onboarding.target.body':
-    'Ujian, wawancara, atau perjalanan — kalau kamu beri tanggalnya, aku akan mengingatkan sisa waktunya, hanya di dalam aplikasi. Tanpa notifikasi, tanpa menekan.',
+    'Ujian, wawancara, atau perjalanan — kalau kamu beri tanggalnya, aku akan mengingatkan sisa waktunya, hanya di dalam aplikasi. Aku tidak mengirim notifikasi kecuali kamu menyalakannya sendiri di Pengaturan, dan tanpa menekan.',
   'onboarding.target.dateLabel': 'Tanggal',
   'onboarding.target.continueHint': 'Satu pertanyaan terakhir: mau kucek levelmu sekarang?',
   'onboarding.target.save': 'Simpan preferensi',
@@ -1485,6 +1485,14 @@ export const ID: Record<ArKey, string> = {
   'profile.prefs.undecided': 'Belum ditentukan',
   'profile.prefs.targetDate': '{kind}: {date}',
   'profile.prefs.reminderCta': 'Tambahkan pengingat harian ke kalender',
+  'profile.push.title': 'Pengingat harian di ponselmu',
+  'profile.push.body':
+    'Satu notifikasi sehari, dan hanya kalau kamu belum berlatih. Tidak ada yang dikirim sebelum kamu menyalakannya, dan kamu bisa mematikannya kapan saja.',
+  'profile.push.denied':
+    'Browser tidak mengizinkan notifikasi. Izinkan untuk situs ini di pengaturan browser, lalu coba lagi.',
+  'profile.push.unsupported':
+    'Browser ini tidak mendukung notifikasi. Ini berfungsi di Chrome pada Android, dan di iPhone setelah aplikasi ditambahkan ke Layar Utama.',
+  'profile.push.error': 'Aku tidak bisa menyimpan pengingat di server. Periksa koneksi lalu coba lagi.',
   'profile.prefs.incomplete': 'Kamu belum menyelesaikan pertanyaan ini — jawabannya membuat misi harian lebih tepat, dan kamu juga bisa mengikuti tes penempatan lewat tombol di bawah.',
   'profile.referral.title': 'Undang teman, menang bersama',
   'profile.referral.badge': '3 hari untuk pelajaran pertama · sebulan per langganan',

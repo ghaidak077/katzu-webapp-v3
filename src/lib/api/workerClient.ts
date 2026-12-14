@@ -225,7 +225,7 @@ export class WorkerClient {
 
   /** One consistent authenticated-call helper: session token in the Authorization
    * header ONLY — the request body never carries credentials (Phase 1.1b). */
-  private async authedFetch(path: string, body: Record<string, unknown>, opts: { explicitToken?: string } = {}): Promise<Response> {
+  async authedFetch(path: string, body: Record<string, unknown>, opts: { explicitToken?: string } = {}): Promise<Response> {
     const token = await this.getEffectiveAuthToken(opts.explicitToken);
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (token) headers['Authorization'] = 'Bearer ' + token;
@@ -688,6 +688,8 @@ export class WorkerClient {
         scenario_title: params.scenarioTitle,
         cefr_level: params.cefrLevel,
         last_ai_reply: params.lastAiReply,
+        // The glosses under each hint come back in the learner's own language.
+        native_lang: currentLanguagePair().uiLanguage,
         history: (params.history || []).slice(-4).map((h) => ({
           role: (h.sender?.toLowerCase() === 'user' || h.role === 'user') ? 'user' : 'model',
           text: h.text || '',
@@ -797,7 +799,8 @@ export class WorkerClient {
         {
           method: 'POST',
           headers,
-          body: JSON.stringify({ text: trimmed }),
+          // The translation is for THIS learner's language, not the shipped Arabic.
+          body: JSON.stringify({ text: trimmed, native_lang: currentLanguagePair().uiLanguage }),
         },
         TRANSLATE_TIMEOUT_MS,
       );
@@ -1021,6 +1024,9 @@ export class WorkerClient {
 
       if (res.ok) {
         const data = await res.json();
+        // An error body is "not answered", not "free plan": an older deploy sends
+        // it with HTTP 200, and `res.ok` alone must never rewrite a stored plan.
+        if (data && (data.error || data.reason)) return { active: false, checked: false, freeSessionsRemaining: null };
         const remaining = data.free_sessions_remaining;
         return {
           active: !!data.active,
@@ -1544,6 +1550,9 @@ export class WorkerClient {
           cefr_level: params.cefrLevel,
           scenario_title: params.scenarioTitle,
           target_phrases: params.targetPhrases || [],
+          // The teacher's note and every explanation come back in the language
+          // the learner is reading the app in — not always Arabic.
+          native_lang: currentLanguagePair().uiLanguage,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -1576,16 +1585,17 @@ export class WorkerClient {
     if (!token) {
       return { ok: false, code: 'UNAUTHENTICATED', error: 'سجّل الدخول من جديد ليُبحث عن الكلمة.' };
     }
+    const nativeLang = currentLanguagePair().uiLanguage;
     return lookupLexeme(word, cefrLevel, async (clean, level) => {
       recordAiCall('lexeme');
       const res = await fetchWithTimeout(`${this.baseUrl}/ai/lexeme`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-        body: JSON.stringify({ word: clean, cefr_level: level }),
+        body: JSON.stringify({ word: clean, cefr_level: level, native_lang: nativeLang }),
       });
       logNetwork('ai/lexeme', `HTTP ${res.status}`);
       return { status: res.status, body: await res.json().catch(() => ({})) };
-    });
+    }, nativeLang);
   }
 
   /** Server messages are Arabic and specific (too short, wrong task); use them when present. */
@@ -1631,6 +1641,7 @@ export class WorkerClient {
         body: JSON.stringify({
           question: params.question,
           cefr_level: params.cefrLevel,
+          native_lang: currentLanguagePair().uiLanguage,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -1864,6 +1875,7 @@ export class WorkerClient {
       return false;
     }
   }
+
 }
 
 export const workerClient = new WorkerClient();

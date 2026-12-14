@@ -32,6 +32,12 @@ import {
   CalendarPlus,
 } from 'lucide-react';
 import { buildExamReminderIcs, reminderFileName } from '@/lib/reminder/ics';
+import {
+  currentReminderSubscription,
+  disableDailyReminder,
+  enableDailyReminder,
+  pushSupported,
+} from '@/lib/push/dailyReminder';
 import type { CEFRLevel, MemoryPatternEntity, SarcasmLevel } from '@/types/models';
 import { workerClient } from '@/lib/api/workerClient';
 import { clearMemoryPatterns, deleteMemoryPattern, listMemoryPatterns, rebuildMemoryPatterns } from '@/lib/memory/patterns';
@@ -106,6 +112,61 @@ export const ProfileSettingsScreen: React.FC<ProfileSettingsScreenProps> = ({
   const [reviewConsent, setReviewConsent] = useState<{ available: boolean; granted: boolean } | null>(null);
   const [consentSaving, setConsentSaving] = useState(false);
   const [consentError, setConsentError] = useState('');
+  // Daily reminder. `null` means the device has not answered yet, so the switch
+  // stays neutral instead of claiming a state it has not read.
+  const [pushOn, setPushOn] = useState<boolean | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushError, setPushError] = useState('');
+
+  // The reminder lives on the device (a PushSubscription), not in Dexie: reading
+  // the subscription is the only honest source for whether it is on.
+  useEffect(() => {
+    let cancelled = false;
+    currentReminderSubscription()
+      .then((subscription) => {
+        if (!cancelled) setPushOn(Boolean(subscription));
+      })
+      .catch(() => {
+        if (!cancelled) setPushOn(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  /**
+   * Turn the daily reminder on or off.
+   *
+   * The browser permission prompt must come from this tap, so the whole flow
+   * hangs off the click: prompt → subscribe → store on the server. If the server
+   * refuses, the local subscription is removed again, so the switch can never
+   * show ON for a reminder nothing will send.
+   */
+  const handleToggleReminder = async () => {
+    if (pushBusy || pushOn === null) return;
+    setPushBusy(true);
+    setPushError('');
+    if (pushOn) {
+      await disableDailyReminder();
+      setPushOn(false);
+    } else {
+      const result = await enableDailyReminder(uiLanguage);
+      if (result.ok) {
+        setPushOn(true);
+        haptic('success');
+      } else {
+        setPushOn(false);
+        setPushError(
+          result.reason === 'denied'
+            ? t('profile.push.denied')
+            : result.reason === 'unsupported'
+              ? t('profile.push.unsupported')
+              : t('profile.push.error'),
+        );
+      }
+    }
+    setPushBusy(false);
+  };
 
   const levelInfo = describeLearnerLevel(user, uiLanguage);
   // Rank lives on the profile, not on the path: the path answers «what do I do
@@ -884,6 +945,43 @@ export const ProfileSettingsScreen: React.FC<ProfileSettingsScreenProps> = ({
               </span>
             </span>
           </button>
+
+          {/* Daily reminder: off until this switch is on. The permission prompt
+              is raised inside the tap, never on load, and the app promised the
+              same words in onboarding. */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={pushOn === true}
+            disabled={pushBusy || pushOn === null || !pushSupported()}
+            onClick={handleToggleReminder}
+            className="w-full flex items-center justify-between gap-3 py-3 px-3 rounded-2xl bg-surface-subtle border border-border-subtle min-h-[44px] pointer-hover:border-primary/40 transition-colors disabled:opacity-60"
+          >
+            <span className="text-start">
+              <span className="block text-xs font-bold font-arabic text-text-primary">{t('profile.push.title')}</span>
+              <span className="block text-micro font-arabic text-text-muted mt-0.5 leading-relaxed">
+                {t('profile.push.body')}
+              </span>
+            </span>
+            <span className="shrink-0 flex flex-col items-center gap-1">
+              <span className="text-[0.6rem] font-bold font-arabic text-text-secondary">
+                {pushOn ? t('profile.switch.on') : t('profile.switch.off')}
+              </span>
+              <span
+                className={`w-11 h-6 rounded-full flex items-center px-0.5 transition-colors ${
+                  pushOn ? 'bg-primary justify-end' : 'bg-surface-highest justify-start'
+                }`}
+                aria-hidden
+              >
+                <span className="w-5 h-5 rounded-full bg-white shadow" />
+              </span>
+            </span>
+          </button>
+          {pushError && (
+            <p role="alert" className="text-micro font-arabic text-status-error leading-relaxed px-1">
+              {pushError}
+            </p>
+          )}
 
           {/* Conversation review: the learner's half of the logging gate. The
               server stores nothing for this account until this is on, and

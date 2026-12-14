@@ -62,6 +62,71 @@ export async function translateCacheKey(text, targetLang = "ar") {
 }
 
 /**
+ * The `/ai/translate` prompt for one sentence.
+ *
+ * The Arabic branch is the shipped string, unchanged character for character: it
+ * is cached for 30 days per sentence and is what every existing learner's app
+ * already sends. Every other language gets the same instructions written for the
+ * learner's language, with the JSON KEY left as `translation_ar` — that name is a
+ * wire contract (`src/lib/api/workerClient.ts`, the opener gloss, tests), not a
+ * statement about which language the value is in.
+ */
+function buildTranslatePrompt(text, nativeLang = "ar") {
+  if (nativeLang === "ar") {
+    return `Translate this German sentence into accurate, natural, idiomatic Modern Standard Arabic.
+German: "${text}"
+Rules:
+- Translate meaning, not word-by-word. Rephrase into the way a native Arabic speaker would naturally say it.
+- Never transliterate German words into Arabic letters (e.g. write المحاسبة for Buchhaltung, not بوخهالتونج) — use the established Arabic equivalent term.
+- Never use "السلام عليكم" for "Guten Tag"/"Hallo"; use "مرحباً" or "صباح الخير"/"مساء الخير".
+- Keep it natural for a learner app: concise, clear MSA, correct grammar and gender.
+Respond strictly in JSON:
+{ "translation_ar": "string" }`;
+  }
+  const N = TURN_NATIVE_LANGUAGES[nativeLang] || TURN_NATIVE_LANGUAGES.ar;
+  return `Translate this German sentence into accurate, natural, idiomatic ${N.name}.
+German: "${text}"
+Rules:
+- Translate meaning, not word-by-word. Rephrase it the way a native ${N.adjective} speaker would naturally say it.
+- Write ONLY ${N.adjective} — never Arabic, never a second language — and never transliterate German words; use the established ${N.adjective} equivalent term.
+- Never use a religious greeting substitution for "Hallo"/"Guten Tag": translate them as a plain everyday greeting.
+- Keep it natural for a learner app: concise, clear ${N.adjective}, correct grammar and natural register.
+Respond strictly in JSON:
+{ "translation_ar": "string" }
+The key is named translation_ar by contract with the app; its VALUE must be ${N.adjective}.`;
+}
+
+/**
+ * The `/ai/lexeme` prompt for one German word.
+ *
+ * Same rule as the translation prompt: the Arabic branch is the shipped string
+ * byte for byte, and the JSON key `ar` stays the key while its value is the
+ * learner's language (the client reads `body.ar` for the meaning).
+ */
+function buildLexemePrompt(lemma, nativeLang = "ar") {
+  if (nativeLang === "ar") {
+    return `You are a German-Arabic learner's dictionary. Define ONE German word.
+Word: "${lemma}"
+Rules:
+- "ar": the established Arabic equivalent as a native speaker would say it, 1-6 words, never a transliteration into Arabic letters.
+- "pos": one of noun, verb, adjective, adverb, pronoun, article, preposition, conjunction, numeral, interjection, particle, proper noun.
+- "level": the CEFR level a learner meets it at: A0, A1, A2, B1 or B2.
+- "lemma": the dictionary form (infinitive, or noun with its article).
+Respond strictly in JSON: { "ar": "string", "pos": "string", "level": "string", "lemma": "string" }`;
+  }
+  const N = TURN_NATIVE_LANGUAGES[nativeLang] || TURN_NATIVE_LANGUAGES.ar;
+  return `You are a German-${N.adjective} learner's dictionary. Define ONE German word.
+Word: "${lemma}"
+Rules:
+- "ar": the established ${N.adjective} equivalent as a native speaker would say it, 1-6 words. Never a transliteration of the German, and never Arabic or any other language.
+- "pos": one of noun, verb, adjective, adverb, pronoun, article, preposition, conjunction, numeral, interjection, particle, proper noun.
+- "level": the CEFR level a learner meets it at: A0, A1, A2, B1 or B2.
+- "lemma": the dictionary form (infinitive, or noun with its article).
+Respond strictly in JSON: { "ar": "string", "pos": "string", "level": "string", "lemma": "string" }
+The key is named "ar" by contract with the app; its VALUE must be ${N.adjective}.`;
+}
+
+/**
  * The whole `/ai/turn` system instruction, assembled in ONE exported pure
  * function.
  *
@@ -151,6 +216,17 @@ export function resolveTurnLanguages(body) {
     targetLang: target && target.shipped ? target.code : "de",
     nativeLang: native ? native.code : "ar",
   };
+}
+
+/**
+ * The learner's native language for the words the model says TO them.
+ *
+ * Every AI route that returns prose for the learner (turn, translate, hints,
+ * lexeme) resolves it through this one function, so they cannot disagree about
+ * what `native_lang: "en"` means — or about what an unknown value falls back to.
+ */
+export function resolveNativeLang(body) {
+  return resolveTurnLanguages(body).nativeLang;
 }
 
 export function buildTurnSystemInstruction({
@@ -484,6 +560,9 @@ export async function handleChatTurnRoute(request, env, cors, deps) {
   // It returns before the greeting/trailing-question guards and the level
   // fallback lines, because those were the source of the template sentences this
   // replaced («Wie bitte?» for a typo, «Wir schauen uns die nächste Frage an»).
+  // Resolved once, for both paths: the roleplay prompt and the fused prompt below
+  // must never disagree about which language the learner reads.
+  const nativeLang = resolveNativeLang(body);
   if (!inMockExam) {
     const plan = planForScenario(scenario_id);
     if (!plan) {
@@ -495,6 +574,7 @@ export async function handleChatTurnRoute(request, env, cors, deps) {
       env,
       plan,
       level,
+      nativeLang,
       learnerText: user_message,
       history,
       objectivesDone: body.objectives_done,
@@ -624,7 +704,7 @@ export async function handleChatTurnRoute(request, env, cors, deps) {
   const turnLanguages = resolveTurnLanguages(body);
   const systemInstruction = buildTurnSystemInstruction({
     targetLang: turnLanguages.targetLang,
-    nativeLang: turnLanguages.nativeLang,
+    nativeLang,
     level,
     scenarioTitle: inMockExam ? MOCK_EXAM_SCENARIO_TITLE : scenario_title,
     scenarioId: scenario_id,
@@ -1138,21 +1218,17 @@ export async function handleTranslateRoute(request, env, cors, deps) {
   if (!text) return json({ translation_ar: "" }, 200, cors);
   if (!(await hasUsableProvider(env))) return json({ error: "ai_unavailable" }, 503, cors);
 
-  const cacheKey = await translateCacheKey(text, "ar");
+  // The learner's own language, not the language the product shipped with.
+  const nativeLang = resolveNativeLang(body);
+  // Keyed by language as well as text, so an English gloss can never be served
+  // to an Arabic learner (or the reverse) out of the shared KV cache.
+  const cacheKey = await translateCacheKey(text, nativeLang);
   const cached = await readAiCache(env, "tr", cacheKey);
   if (typeof cached === "string" && cached) {
     return json({ translation_ar: cached, cached: true }, 200, cors);
   }
 
-  const prompt = `Translate this German sentence into accurate, natural, idiomatic Modern Standard Arabic.
-German: "${text}"
-Rules:
-- Translate meaning, not word-by-word. Rephrase into the way a native Arabic speaker would naturally say it.
-- Never transliterate German words into Arabic letters (e.g. write المحاسبة for Buchhaltung, not بوخهالتونج) — use the established Arabic equivalent term.
-- Never use "السلام عليكم" for "Guten Tag"/"Hallo"; use "مرحباً" or "صباح الخير"/"مساء الخير".
-- Keep it natural for a learner app: concise, clear MSA, correct grammar and gender.
-Respond strictly in JSON:
-{ "translation_ar": "string" }`;
+  const prompt = buildTranslatePrompt(text, nativeLang);
 
   const payload = {
     contents: [{ parts: [{ text: prompt }] }],
@@ -1211,21 +1287,18 @@ export async function handleLexemeRoute(request, env, cors, deps) {
   const lemma = lexemeKey(body?.word);
   if (!lemma) return json({ error: "bad_word", message: "أرسل كلمة ألمانية واحدة." }, 400, cors);
 
-  const cacheKey = await lexemeCacheKey(lemma);
+  // A dictionary answer is a translation, so it belongs to the learner's
+  // language too — and the fleet cache must be keyed by it, or the first
+  // English learner would define words in Arabic for everyone else.
+  const nativeLang = resolveNativeLang(body);
+  const cacheKey = await lexemeCacheKey(lemma, nativeLang);
   const cached = await readAiCache(env, "lx", cacheKey);
   const parsedCached = typeof cached === "string" ? safeJson(cached) : null;
   if (parsedCached && parsedCached.ar) {
     return json({ ...parsedCached, lemma, cached: true }, 200, cors);
   }
 
-  const prompt = `You are a German-Arabic learner's dictionary. Define ONE German word.
-Word: "${lemma}"
-Rules:
-- "ar": the established Arabic equivalent as a native speaker would say it, 1-6 words, never a transliteration into Arabic letters.
-- "pos": one of noun, verb, adjective, adverb, pronoun, article, preposition, conjunction, numeral, interjection, particle, proper noun.
-- "level": the CEFR level a learner meets it at: A0, A1, A2, B1 or B2.
-- "lemma": the dictionary form (infinitive, or noun with its article).
-Respond strictly in JSON: { "ar": "string", "pos": "string", "level": "string", "lemma": "string" }`;
+  const prompt = buildLexemePrompt(lemma, nativeLang);
 
   const payload = {
     contents: [{ parts: [{ text: prompt }] }],
@@ -1290,8 +1363,11 @@ export function lexemeStem(word) {
   return stem;
 }
 
-async function lexemeCacheKey(lemma) {
-  const bytes = new TextEncoder().encode(`lx:${lexemeStem(lemma)}`);
+async function lexemeCacheKey(lemma, nativeLang = "ar") {
+  // `ar` keeps the exact key the route has always written; the others are
+  // namespaced so one word holds one answer per language.
+  const scope = nativeLang === "ar" ? "" : `${nativeLang}:`;
+  const bytes = new TextEncoder().encode(`lx:${scope}${lexemeStem(lemma)}`);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(digest)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
