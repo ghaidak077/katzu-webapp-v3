@@ -38,6 +38,7 @@ export const CONTENT_COLUMNS = {
     'initial_message_b1',
     'initial_message_b2',
     'banner_url',
+    'target_lang',
   ],
   vocabulary: [
     'german',
@@ -51,10 +52,15 @@ export const CONTENT_COLUMNS = {
     'example_en',
     'level',
     'topic',
+    'target_lang',
   ],
-  starter_phrases: ['scenario_id', 'level', 'german', 'translation_en', 'translation_ar', 'sort_order'],
-  grammar: ['id', 'title_ar', 'rule_de', 'rule_ar', 'level', 'explanation_ar', 'example_de', 'example_ar'],
+  starter_phrases: ['scenario_id', 'level', 'german', 'translation_en', 'translation_ar', 'sort_order', 'target_lang'],
+  grammar: ['id', 'title_ar', 'rule_de', 'rule_ar', 'level', 'explanation_ar', 'example_de', 'example_ar', 'target_lang'],
 } as const;
+
+/** Target-course codes a row may carry. Empty means the original German course. */
+export const CONTENT_TARGET_LANGUAGES = ['de', 'nl'] as const;
+export type ContentTargetLanguage = (typeof CONTENT_TARGET_LANGUAGES)[number];
 
 /**
  * Columns a draft may leave out.
@@ -66,8 +72,23 @@ export const CONTENT_COLUMNS = {
 export const OPTIONAL_COLUMNS: Partial<Record<keyof typeof CONTENT_COLUMNS, readonly string[]>> = {
   // `initial_message_a0` joins `banner_url` as optional: only the foundations
   // module carries from-zero openers, and older rows/modules legitimately lack them.
-  scenarios: ['banner_url', 'initial_message_a0'],
+  // `target_lang` is optional everywhere: absent means `de`, so every existing
+  // German module stays valid and Dutch rows opt in with `target_lang: 'nl'`.
+  scenarios: ['banner_url', 'initial_message_a0', 'target_lang'],
+  vocabulary: ['target_lang'],
+  starter_phrases: ['target_lang'],
+  grammar: ['target_lang'],
 };
+
+function rowTargetLanguage(raw: Record<string, unknown>, path: string, error: (path: string, message: string) => void): ContentTargetLanguage {
+  const value = raw.target_lang;
+  if (value === undefined || value === null || value === '') return 'de';
+  if ((CONTENT_TARGET_LANGUAGES as readonly string[]).includes(String(value))) {
+    return String(value) as ContentTargetLanguage;
+  }
+  error(`${path}.target_lang`, `must be one of ${CONTENT_TARGET_LANGUAGES.join(', ')}`);
+  return 'de';
+}
 
 /** Tables the loader may write. Anything else in the draft is not loadable. */
 export const LOADABLE_TYPES = ['scenarios', 'vocabulary', 'starter_phrases', 'grammar'] as const;
@@ -261,6 +282,7 @@ export function auditGrammarSupplement(draft: unknown): AuditReport {
     // Column contract — the same one the loader writes through, so a typo here
     // cannot become a 500 in the middle of a load (V12's failure mode).
     for (const column of CONTENT_COLUMNS.grammar) {
+      if (column === 'target_lang') continue;
       if (!(column in raw)) {
         error(`${path}.${column}`, 'column missing from the D1 grammar contract');
         continue;
@@ -456,6 +478,7 @@ export function auditCurriculum(
       if (!isPlainObject(raw)) return void error(path, 'must be an object');
       for (const column of CONTENT_COLUMNS.vocabulary) {
         if (!(column in raw)) {
+          if ((OPTIONAL_COLUMNS.vocabulary ?? []).includes(column)) continue;
           error(`${path}.${column}`, 'column missing from the D1 vocabulary contract');
           continue;
         }
@@ -463,10 +486,17 @@ export function auditCurriculum(
         // every non-noun — both are legitimate, so they are validated in their
         // own rules below instead of the generic non-empty check.
         if (column === 'plural' || column === 'article') continue;
+        if (column === 'target_lang') continue;
         if (!isNonEmptyString(raw[column])) error(`${path}.${column}`, 'required non-empty string');
       }
-      if ('article' in raw && !['', null, 'der', 'die', 'das'].includes(raw.article as string | null)) {
-        error(`${path}.article`, 'must be der, die, das, or empty for a non-noun');
+      const rowTarget = rowTargetLanguage(raw, path, error);
+      const allowedArticles = rowTarget === 'nl'
+        ? ['', null, 'de', 'het']
+        : ['', null, 'der', 'die', 'das'];
+      if ('article' in raw && !allowedArticles.includes(raw.article as string | null)) {
+        error(`${path}.article`, rowTarget === 'nl'
+          ? 'must be de, het, or empty for a non-noun'
+          : 'must be der, die, das, or empty for a non-noun');
       }
       for (const column of Object.keys(raw)) {
         if (!(CONTENT_COLUMNS.vocabulary as readonly string[]).includes(column)) {
@@ -489,7 +519,7 @@ export function auditCurriculum(
       // A noun without an article teaches the wrong habit (see the app's
       // der/die/das colour system), so it is an error rather than a warning.
       if (raw.part_of_speech === 'Noun' && !isNonEmptyString(raw.article)) {
-        error(`${path}.article`, 'German nouns must declare der/die/das');
+        error(`${path}.article`, 'nouns must declare their article (der/die/das in German, de/het in Dutch)');
       }
       if (raw.part_of_speech === 'Noun' && raw.plural === null) {
         warn(`${path}.plural`, 'no plural recorded — set it, or confirm the noun has none');
@@ -528,8 +558,12 @@ export function auditCurriculum(
     draft.starter_phrases.forEach((raw, i) => {
       const path = `$.starter_phrases[${i}]`;
       if (!isPlainObject(raw)) return void error(path, 'must be an object');
+      rowTargetLanguage(raw, path, error);
       for (const column of CONTENT_COLUMNS.starter_phrases) {
-        if (!(column in raw)) error(`${path}.${column}`, 'column missing from the D1 starter_phrases contract');
+        if (!(column in raw)) {
+          if ((OPTIONAL_COLUMNS.starter_phrases ?? []).includes(column)) continue;
+          error(`${path}.${column}`, 'column missing from the D1 starter_phrases contract');
+        }
       }
       for (const column of Object.keys(raw)) {
         if (!(CONTENT_COLUMNS.starter_phrases as readonly string[]).includes(column)) {
@@ -610,7 +644,9 @@ export function auditCurriculum(
     draft.grammar.forEach((raw, i) => {
       const path = `$.grammar[${i}]`;
       if (!isPlainObject(raw)) return void error(path, 'must be an object');
+      rowTargetLanguage(raw, path, error);
       for (const column of CONTENT_COLUMNS.grammar) {
+        if (column === 'target_lang') continue;
         if (!isNonEmptyString(raw[column])) error(`${path}.${column}`, 'required non-empty string');
       }
       for (const column of Object.keys(raw)) {

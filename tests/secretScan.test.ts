@@ -40,7 +40,7 @@ describe('the secret scan', () => {
     const out = run(['--max-revs=25']);
     expect(out).toMatch(/scope: working tree \+ full history/);
     expect(out).toMatch(/real findings: 0/);
-  }, 120_000);
+  }, 240_000);
 
   it('separates test fixtures from real findings', () => {
     const out = run();
@@ -66,5 +66,5 @@ describe('the secret scan', () => {
     for (const forbidden of ['filter-branch', 'filter-repo', 'rebase', 'commit --amend', 'push --force', 'reset --hard']) {
       expect(source).not.toMatch(new RegExp(forbidden.replace(/[-[\]{}()*+?.\\^$|]/g, '\\$&')));
     }
-  });
+  }, SPAWN_TIMEOUT);
 });

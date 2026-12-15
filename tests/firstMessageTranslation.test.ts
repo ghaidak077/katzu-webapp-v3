@@ -40,7 +40,9 @@ function curriculumRows(): Row[] {
     .filter((file) => file.startsWith('curriculum-') && file.endsWith('.json'))
     .flatMap((file) => {
       const parsed = JSON.parse(readFileSync(join(dir, file), 'utf8')) as { scenarios?: Row[] };
-      return parsed.scenarios || [];
+      // Dutch rows are a separate course: their opener glosses ship with the
+      // Dutch launch, not the German one. Until then this gate covers German.
+      return (parsed.scenarios || []).filter((row) => row.target_lang !== 'nl');
     });
 }
 

@@ -118,7 +118,7 @@ describe('content schema — every column the studio needs is reachable in produ
     expect(uncovered).toEqual([]);
   });
 
-  it('names the three grammar columns V12 was missing, and only those', async () => {
+  it('names the three grammar columns V12 was missing, plus target_lang, and only those', async () => {
     const { statements } = await recordAdditiveStatements();
     expect(statements).toContain('ALTER TABLE grammar ADD COLUMN rule_de TEXT');
     expect(statements).toContain('ALTER TABLE grammar ADD COLUMN rule_ar TEXT');
@@ -126,7 +126,12 @@ describe('content schema — every column the studio needs is reachable in produ
 
     const deployed = new Set(deployedColumns(DDL, 'grammar'));
     const needed = DB_SCHEMA.grammar.columns.map((column) => column.name.toLowerCase());
-    expect(needed.filter((name) => !deployed.has(name)).sort()).toEqual(['example_ar', 'rule_ar', 'rule_de']);
+    expect(needed.filter((name) => !deployed.has(name)).sort()).toEqual([
+      'example_ar',
+      'rule_ar',
+      'rule_de',
+      'target_lang',
+    ]);
   });
 
   it('reads the four content tables out of the DDL, legacy grammar columns included', () => {
@@ -179,9 +184,13 @@ describe('content schema — ensureContentColumns behaviour', () => {
     expect(statements).toEqual([
       'ALTER TABLE scenarios ADD COLUMN banner_url TEXT',
       'ALTER TABLE scenarios ADD COLUMN initial_message_a0 TEXT',
+      "ALTER TABLE scenarios ADD COLUMN target_lang TEXT DEFAULT 'de'",
+      "ALTER TABLE vocabulary ADD COLUMN target_lang TEXT DEFAULT 'de'",
+      "ALTER TABLE starter_phrases ADD COLUMN target_lang TEXT DEFAULT 'de'",
       'ALTER TABLE grammar ADD COLUMN rule_de TEXT',
       'ALTER TABLE grammar ADD COLUMN rule_ar TEXT',
       'ALTER TABLE grammar ADD COLUMN example_ar TEXT',
+      "ALTER TABLE grammar ADD COLUMN target_lang TEXT DEFAULT 'de'",
     ]);
   });
 
@@ -196,7 +205,7 @@ describe('content schema — ensureContentColumns behaviour', () => {
       sql.includes('grammar') ? new Error('D1_ERROR: database is locked') : null,
     );
     expect(ok).toBe(false);
-    expect(statements).toHaveLength(5);
+    expect(statements).toHaveLength(9);
     expect(error).toHaveBeenCalled();
     error.mockRestore();
   });
@@ -211,12 +220,12 @@ describe('content schema — ensureContentColumns behaviour', () => {
     expect(await mod.ensureContentColumns(env as never)).toBe(false);
     healthy = true;
     expect(await mod.ensureContentColumns(env as never)).toBe(true);
-    expect(run).toHaveBeenCalledTimes(10);
+    expect(run).toHaveBeenCalledTimes(18);
     expect(await mod.ensureContentColumns(env as never)).toBe(true);
-    expect(run).toHaveBeenCalledTimes(10);
+    expect(run).toHaveBeenCalledTimes(18);
     const second = vi.fn(async () => {});
     expect(await mod.ensureContentColumns({ DB: { prepare: () => ({ run: second }) } } as never)).toBe(true);
-    expect(second).toHaveBeenCalledTimes(5);
+    expect(second).toHaveBeenCalledTimes(9);
     error.mockRestore();
   });
 

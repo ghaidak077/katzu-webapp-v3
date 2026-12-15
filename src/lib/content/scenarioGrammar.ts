@@ -18,6 +18,13 @@ export const SCENARIO_GRAMMAR_IDS: Record<string, string[]> = {
   letters_and_forms: ['g_a1_buchstabieren_alphabet', 'g_a0_hilfe_nicht_verstanden'],
   train_first_ride: ['g_a1_frage_wo_woher', 'g_a1_zahlen_bis_zehn'],
   numbers_and_prices: ['g_a1_zahlen_bis_zehn', 'g_a1_der_die_das_uebersicht'],
+  // Dutch A1 foundations module (docs/content/curriculum-dutch-a1-foundations.json).
+  nl_first_greetings: ['g_nl_hallo_ik_heet', 'g_nl_ik_kom_uit'],
+  nl_supermarket_checkout: ['g_nl_ik_wil_graag', 'g_nl_de_het'],
+  nl_banking_first_visit: ['g_nl_alstublieft_dank', 'g_nl_vraagwoorden'],
+  nl_letters_and_forms: ['g_nl_spellen', 'g_nl_alstublieft_dank'],
+  nl_train_first_ride: ['g_nl_vraagwoorden', 'g_nl_getallen'],
+  nl_numbers_and_prices: ['g_nl_getallen', 'g_nl_de_het'],
   // German 30-day module 1 (docs/content/curriculum-30day-module1.json).
   // These five scenarios shipped ten grammar rows that no scenario pointed at:
   // with no `scenario_id` column in D1 and no entry here, Guided Practice had

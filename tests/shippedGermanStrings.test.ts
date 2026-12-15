@@ -57,8 +57,10 @@ describe('shipped German strings survive the corrector unchanged', () => {
     const bad: string[] = [];
     let count = 0;
     for (const file of readdirSync(dir).filter((name) => name.endsWith('.json'))) {
-      const data = readJson<{ starter_phrases?: Array<{ german?: string }> }>(join(dir, file));
+      const data = readJson<{ starter_phrases?: Array<{ german?: string; target_lang?: string }> }>(join(dir, file));
       for (const row of data.starter_phrases || []) {
+        // The German corrector must not run on Dutch course text.
+        if (row.target_lang === 'nl') continue;
         const text = String(row.german || '').trim();
         if (!text) continue;
         count += 1;

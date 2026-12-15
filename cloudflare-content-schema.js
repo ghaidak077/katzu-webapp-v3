@@ -61,6 +61,10 @@ export const DB_SCHEMA = {
         "banner_url",
         "16:9 artwork for this scenario — the thumbnail on the trail, on the mission card and on this scenario's own screen. Empty keeps the app's built-in placeholder art.",
       ),
+      optionalText(
+        "target_lang",
+        "Course language of this row: `de` (default when empty) or `nl`. Dutch rows use `nl_*` scenario ids.",
+      ),
     ],
   },
   vocabulary: {
@@ -77,8 +81,8 @@ export const DB_SCHEMA = {
         type: "enum",
         required: false,
         ui: "select",
-        options: ["", "der", "die", "das"],
-        note: "`der` / `die` / `das` for nouns; empty for anything else.",
+        options: ["", "der", "die", "das", "de", "het"],
+        note: "`der` / `die` / `das` for German nouns, `de` / `het` for Dutch nouns; empty for anything else.",
       },
       optionalText("plural", "Plural form, or empty for a noun without one."),
       text("part_of_speech", "e.g. `Noun`, `Verb`, `Adjective`. Nouns must carry an article."),
@@ -89,6 +93,7 @@ export const DB_SCHEMA = {
       text("example_en", "That example in English.", "textarea"),
       level(),
       text("topic", "Vocabulary topic the Study/Quiz join reads, e.g. `documents`, `health`."),
+      optionalText("target_lang", "Course language of this row: `de` (default when empty) or `nl`."),
     ],
   },
   grammar: {
@@ -104,8 +109,9 @@ export const DB_SCHEMA = {
       text("rule_ar", "The rule stated in Arabic.", "textarea"),
       level(),
       text("explanation_ar", "Longer Arabic explanation shown with the correction.", "textarea"),
-      text("example_de", "Correct German example.", "textarea"),
+      text("example_de", "Correct example in the course language (German, or Dutch when target_lang is nl).", "textarea"),
       text("example_ar", "That example in Arabic.", "textarea"),
+      optionalText("target_lang", "Course language of this row: `de` (default when empty) or `nl`."),
     ],
   },
   starter_phrases: {
@@ -122,6 +128,7 @@ export const DB_SCHEMA = {
       text("translation_en", "English translation (hint fallback)."),
       text("translation_ar", "Arabic translation."),
       integer("sort_order", "Position inside the scenario; the audit expects a contiguous run from 1."),
+      optionalText("target_lang", "Course language of this row: `de` (default when empty) or `nl`."),
     ],
   },
 };
@@ -146,7 +153,12 @@ const ADDITIVE_COLUMNS = {
     // TEXT only — existing rows read NULL, and the app falls back to the A1 line
     // when it is absent (openerForLevel).
     { name: "initial_message_a0", type: "TEXT" },
+    // Course language. Existing rows default to German, so the German course is
+    // unchanged; Dutch rows opt in with 'nl' and are namespaced nl_*.
+    { name: "target_lang", type: "TEXT DEFAULT 'de'" },
   ],
+  vocabulary: [{ name: "target_lang", type: "TEXT DEFAULT 'de'" }],
+  starter_phrases: [{ name: "target_lang", type: "TEXT DEFAULT 'de'" }],
   // Added after the V12 content load failed with `D1_ERROR: table grammar has no
   // column named rule_de` (docs/AGENT-STATE.md V12-2). The deployed `grammar`
   // table still carried the pre-`rule_de` shape, so every grammar write was
@@ -161,6 +173,7 @@ const ADDITIVE_COLUMNS = {
     { name: "rule_de", type: "TEXT" },
     { name: "rule_ar", type: "TEXT" },
     { name: "example_ar", type: "TEXT" },
+    { name: "target_lang", type: "TEXT DEFAULT 'de'" },
   ],
 };
 

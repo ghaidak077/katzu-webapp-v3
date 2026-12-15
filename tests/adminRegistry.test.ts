@@ -777,10 +777,11 @@ describe('Admin dashboard aggregation API', () => {
     // And the DDL is still additive-only.
     const schemaChanges = env.DB.statements.filter((s) => /\b(DROP|ALTER|RENAME)\b/i.test(s));
     // Each binding now runs its own content bootstrap; only additive columns
-    // are legal, never destructive ALTER/DROP/RENAME operations. Six, not
-    // five: the registry adds `users.src` for the `?src=` channel tag.
-    expect(schemaChanges.every((sql) => /^ALTER TABLE \w+ ADD COLUMN \w+ TEXT$/i.test(sql))).toBe(true);
-    expect(schemaChanges).toHaveLength(6);
+    // are legal, never destructive ALTER/DROP/RENAME operations. Ten: the
+    // content bootstrap's five original columns plus target_lang on the four
+    // content tables, and the registry adds `users.src` for the `?src=` tag.
+    expect(schemaChanges.every((sql) => /^ALTER TABLE \w+ ADD COLUMN \w+ TEXT( DEFAULT 'de')?$/i.test(sql))).toBe(true);
+    expect(schemaChanges).toHaveLength(10);
   });
 
   it('a free user is findable on a fresh deploy without any prior AI/verify traffic', async () => {

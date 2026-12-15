@@ -26,6 +26,7 @@ const DRAFT_FILES = [
   'docs/content/curriculum-interview-tech.json',
   'docs/content/curriculum-ausbildung-exams.json',
   'docs/content/curriculum-coverage-fix.json',
+  'docs/content/curriculum-dutch-a1-foundations.json',
   'docs/content/curriculum-exam-speaking.json',
 ];
 const SUPPLEMENT_FILES = [
@@ -34,7 +35,9 @@ const SUPPLEMENT_FILES = [
 ];
 const SUPPLEMENT_FILE = SUPPLEMENT_FILES[0];
 
-const GRAMMAR_COLUMNS = CONTENT_COLUMNS.grammar;
+// `target_lang` is an optional course column (absent = German), so the required
+// non-empty check applies to the original grammar columns.
+const GRAMMAR_COLUMNS = CONTENT_COLUMNS.grammar.filter((column) => column !== 'target_lang');
 
 interface GrammarRow {
   id: string;

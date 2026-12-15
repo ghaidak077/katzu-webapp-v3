@@ -160,6 +160,7 @@ describe('drift check — the shipped drafts', () => {
       'module docs/content/curriculum-arrival-module2.json',
       'module docs/content/curriculum-ausbildung-exams.json',
       'module docs/content/curriculum-coverage-fix.json',
+      'module docs/content/curriculum-dutch-a1-foundations.json',
       'module docs/content/curriculum-exam-speaking.json',
       'module docs/content/curriculum-interview-medical.json',
       'module docs/content/curriculum-interview-tech.json',

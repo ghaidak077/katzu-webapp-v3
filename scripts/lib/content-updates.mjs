@@ -58,6 +58,9 @@ export function scenarioPayload(row, liveRow = {}) {
     payload[`initial_message_${level}`] = openers?.[level]?.[0];
   }
   payload.banner_url = liveRow?.banner_url ?? null;
+  // Carry the course language from the live row (or the catalogue) so a scenario
+  // update never wipes it. German rows have no value and read as `de`.
+  payload.target_lang = liveRow?.target_lang ?? row?.target_lang ?? null;
   return payload;
 }
 
