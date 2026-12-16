@@ -15,7 +15,7 @@ import { BackButton } from '@/components/common/BackButton';
 import type { VocabularyEntity, GrammarEntity, StarterPhraseEntity } from '@/types/models';
 import { useLanguage } from '@/lib/i18n/LanguageProvider';
 import { grammarTitle, scenarioTitle } from '@/lib/content/titles';
-import { contentTranslation } from '@/lib/i18n/contentTranslation';
+import { contentTranslation, grammarExample, grammarExplanation } from '@/lib/i18n/contentTranslation';
 
 export interface StudyScreenProps {
   scenarioId: string;
@@ -263,11 +263,15 @@ export const StudyScreen: React.FC<StudyScreenProps> = ({
               </Badge>
               <h4 className="text-sm font-bold font-arabic text-text-primary">{grammarTitle(g, uiLanguage)}</h4>
               <p className="text-xs text-text-secondary font-arabic leading-relaxed">
-                {uiLanguage === 'ar' ? g.explanation_ar : g.rule_de}
+                {grammarExplanation(g, uiLanguage)}
               </p>
               <div className="p-2.5 rounded-2xl bg-surface-subtle border border-border-subtle text-xs">
                 <GermanText className="font-bold text-primary block mb-0.5">{g.example_de}</GermanText>
-                {uiLanguage === 'ar' ? <span className="text-text-muted font-arabic">{g.example_ar}</span> : null}
+                {grammarExample(g, uiLanguage) ? (
+                  <span className={uiLanguage === 'ar' ? 'text-text-muted font-arabic' : 'text-text-muted'}>
+                    {grammarExample(g, uiLanguage)}
+                  </span>
+                ) : null}
               </div>
             </div>
           ))}

@@ -519,8 +519,10 @@ export async function initializeDatabaseSeed(): Promise<void> {
         rule_ar: 'للسؤال أو الطلب بأدب استخدم Können Sie ...? ويأتي الفعل في المصدر في نهاية الجملة.',
         level: 'A1',
         explanation_ar: 'تساعد هذه الصيغة على طلب المساعدة أو الاستفسار من موظف أو بائع. مثال: Können Sie mir helfen?',
+        explanation_en: 'This form helps you ask a member of staff or a shop assistant for help or information. Example: Können Sie mir helfen?',
         example_de: 'Können Sie mir bitte helfen?',
         example_ar: 'هل يمكنك مساعدتي من فضلك؟',
+        example_en: 'Can you help me, please?',
       },
       {
         id: 'g_articles_a1',
@@ -529,8 +531,10 @@ export async function initializeDatabaseSeed(): Promise<void> {
         rule_ar: 'في الألمانية لكل اسم جنس محدد يجب حفظه مع الكلمة: der للمذكر، die للمؤنث، das للمحايد.',
         level: 'A1',
         explanation_ar: 'الألوان في كَاتْزُو تميز الجنس دائماً: الأزرق للمذكر، الوردي للمؤنث، والأخضر للمحايد.',
+        explanation_en: 'In Katzu the colours always mark the gender: blue for masculine, pink for feminine, green for neuter.',
         example_de: 'Der Kaffee ist lecker. Die Milch ist frisch. Das Wasser ist kalt.',
         example_ar: 'القهوة لذيذة. الحليب طازج. الماء بارد.',
+        example_en: 'The coffee is tasty. The milk is fresh. The water is cold.',
       },
       {
         id: 'g_verb_position_a1',
@@ -539,8 +543,10 @@ export async function initializeDatabaseSeed(): Promise<void> {
         rule_ar: 'الفعل المصرف يأتي دائماً في المركز الثاني في الجملة الخبرية العادية.',
         level: 'A1',
         explanation_ar: 'مهما كان العنصر الأول (فاعل أو زمان أو مكان)، الفعل دائماً في المركز الثاني.',
+        explanation_en: 'Whatever comes first (subject, time or place), the verb stays in second position.',
         example_de: 'Heute trinke ich einen Tee. / Ich trinke heute einen Tee.',
         example_ar: 'اليوم أشرب شاياً. / أنا أشرب اليوم شاياً.',
+        example_en: 'Today I am drinking a tea. / I am drinking a tea today.',
       },
       {
         id: 'g_modal_moechte',
@@ -549,8 +555,10 @@ export async function initializeDatabaseSeed(): Promise<void> {
         rule_ar: 'استخدم möchte للطلب بأدب بدلاً من will غير اللبقة في المطاعم والمقاهي.',
         level: 'A1',
         explanation_ar: 'تتبع باسم منصوب (Ich möchte einen Kaffee) أو بفعل في المصدر في نهاية الجملة.',
+        explanation_en: 'It takes an accusative object (Ich möchte einen Kaffee) or an infinitive at the end of the sentence.',
         example_de: 'Ich möchte bitte bezahlen.',
         example_ar: 'أود أن أدفع من فضلك.',
+        example_en: 'I would like to pay, please.',
       }
     ]);
   }

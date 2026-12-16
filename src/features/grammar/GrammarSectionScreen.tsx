@@ -4,6 +4,7 @@ import { db } from '@/lib/db/katzuDb';
 import { GermanText } from '@/components/common/GermanText';
 import { useLanguage } from '@/lib/i18n/LanguageProvider';
 import { grammarTitle } from '@/lib/content/titles';
+import { grammarExample, grammarExplanation } from '@/lib/i18n/contentTranslation';
 import type { UiStringKey } from '@/lib/i18n/strings';
 import type { UiLanguage } from '@/lib/i18n/languages';
 import { KatzuMascot } from '@/components/common/KatzuMascot';
@@ -212,8 +213,8 @@ const GrammarSectionScreen: React.FC<GrammarSectionScreenProps> = ({ onBack, onO
   const openState = openNode ? lessonState(progress[openNode.lesson.id]) : 'not_started';
 
   const exercises = useMemo(
-    () => (openRow ? buildGrammarExercises(openRow, seededRng(42)) : []),
-    [openRow],
+    () => (openRow ? buildGrammarExercises(openRow, seededRng(42), uiLanguage) : []),
+    [openRow, uiLanguage],
   );
   // A small mixed review of the lessons just before this one (retrieval, not
   // re-reading) — one exercise each, deterministic, only for an unlocked lesson.
@@ -228,11 +229,11 @@ const GrammarSectionScreen: React.FC<GrammarSectionScreenProps> = ({ onBack, onO
       .map((id) => grammar.find((row) => row.id === id))
       .filter((row): row is GrammarEntity => Boolean(row))
       .map((row): ReviewItem | null => {
-        const exercise = buildGrammarExercises(row, seededRng(7))[0];
+        const exercise = buildGrammarExercises(row, seededRng(7), uiLanguage)[0];
         return exercise ? { row, exercise } : null;
       })
       .filter((item): item is ReviewItem => Boolean(item));
-  }, [openRow, openIndex, path.nodes, grammar]);
+  }, [openRow, openIndex, path.nodes, grammar, uiLanguage]);
 
   const attemptKey = (prefix: string, index: number) => `${prefix}:${index}`;
 
@@ -265,7 +266,7 @@ const GrammarSectionScreen: React.FC<GrammarSectionScreenProps> = ({ onBack, onO
     // slip) is feedback here, but a 'wrong' sentence is what the tutor and the
     // review queue must remember.
     if (verdict === 'wrong') {
-      const miss = grammarAttemptMistake(row, exercise, given);
+      const miss = grammarAttemptMistake(row, exercise, given, uiLanguage);
       const mistakeRow = {
         userId: 'current_user',
         scenarioId: GRAMMAR_SCENARIOS[row.id] || 'grammar_practice',
@@ -317,6 +318,9 @@ const GrammarSectionScreen: React.FC<GrammarSectionScreenProps> = ({ onBack, onO
   if (openRow && openNode) {
     const cleared = openState === 'passed' || openState === 'tested_out';
     const showNextButton = cleared && nextNode && nextNode.unlocked;
+    const ruleText = uiLanguage === 'ar' ? openRow.rule_ar : openRow.rule_de;
+    const explanationText = grammarExplanation(openRow, uiLanguage);
+    const exampleTranslation = grammarExample(openRow, uiLanguage);
     return (
       <div className="min-h-screen bg-black text-text-primary">
         <div className="mx-auto max-w-md p-5">
@@ -338,14 +342,14 @@ const GrammarSectionScreen: React.FC<GrammarSectionScreenProps> = ({ onBack, onO
           <h1 className="mt-2 text-lg font-bold font-arabic leading-relaxed">{grammarTitle(openRow, uiLanguage)}</h1>
 
           <Card className="mt-4 p-4 space-y-3">
-            <p className="text-sm font-arabic text-text-secondary leading-relaxed">{openRow.rule_ar}</p>
+            <p className="text-sm font-arabic text-text-secondary leading-relaxed">{ruleText}</p>
             <div className="rounded-2xl bg-surface-subtle border border-border-subtle p-3">
               <GermanText className="block text-sm text-text-primary">{openRow.example_de}</GermanText>
-              <p className="mt-1 text-xs font-arabic text-text-muted">{openRow.example_ar}</p>
+              {exampleTranslation && <p className="mt-1 text-xs font-arabic text-text-muted">{exampleTranslation}</p>}
             </div>
             <p className="text-xs font-arabic text-text-muted leading-relaxed">
-              <span className="font-bold text-primary">{t('grammar.arabicSpeaker')} </span>
-              {openRow.explanation_ar}
+              {uiLanguage === 'ar' && <span className="font-bold text-primary">{t('grammar.arabicSpeaker')} </span>}
+              {explanationText}
             </p>
           </Card>
 

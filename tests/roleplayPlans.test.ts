@@ -14,7 +14,13 @@ import {
   buildRoleplaySystemInstruction,
   shapeRoleplayReply,
 } from '../cloudflare-roleplay.js';
-import { SCENARIO_GOALS_AR, scenarioGoalAr } from '../src/lib/conversation/scenarioGoals.generated';
+import {
+  SCENARIO_GOALS_AR,
+  SCENARIO_GOALS_EN,
+  SCENARIO_GOALS_ID,
+  scenarioGoal,
+  scenarioGoalAr,
+} from '../src/lib/conversation/scenarioGoals.generated';
 
 /**
  * The plans are the conversation's whole briefing, and the anchors are the only
@@ -94,6 +100,21 @@ describe('roleplay plans are complete data', () => {
     expect(Object.keys(SCENARIO_GOALS_AR).sort()).toEqual(Object.keys(GOALS_AR).sort());
     expect(scenarioGoalAr('cafe_order')).toBe(GOALS_AR.cafe_order);
     expect(scenarioGoalAr('no_such_scene')).toBe('');
+  });
+
+  it('has an English and an Indonesian goal for every scenario, never Arabic in them', () => {
+    const ids = Object.keys(ROLEPLAY_PLANS).sort();
+    expect(Object.keys(SCENARIO_GOALS_EN).sort()).toEqual(ids);
+    expect(Object.keys(SCENARIO_GOALS_ID).sort()).toEqual(ids);
+    for (const id of ids) {
+      expect(SCENARIO_GOALS_EN[id], `${id} English goal`).toBe(ROLEPLAY_PLANS[id].goal);
+      expect(SCENARIO_GOALS_ID[id], `${id} Indonesian goal`).toMatch(/\w/);
+      expect(SCENARIO_GOALS_ID[id], `${id} Indonesian goal has Arabic`).not.toMatch(/[\u0600-\u06FF]/);
+    }
+    expect(scenarioGoal('cafe_order', 'en')).toBe(ROLEPLAY_PLANS.cafe_order.goal);
+    expect(scenarioGoal('cafe_order', 'id')).toBe(SCENARIO_GOALS_ID.cafe_order);
+    expect(scenarioGoal('cafe_order')).toBe(GOALS_AR.cafe_order);
+    expect(scenarioGoal('no_such_scene', 'en')).toBe('');
   });
 
   it('carries its id when it resolves a plan, so a reply can name its goal', () => {

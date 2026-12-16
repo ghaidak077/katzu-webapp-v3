@@ -3,6 +3,7 @@ import { gradeAnswer, normalizeGermanAnswer, type AnswerVerdict } from '@/lib/sr
 import { LEADING_ARTICLE } from '@/lib/utils/germanNoun';
 import { translate } from '@/lib/i18n/strings';
 import type { UiLanguage } from '@/lib/i18n/languages';
+import { lookupWord } from '@/lib/vocabulary/wordGloss';
 
 // The production word bank is shared with the other production surfaces, so it
 // lives in one place; re-exported here to keep this module's public surface
@@ -178,11 +179,30 @@ export function cleanArabicExplanation(value?: string | null): string | undefine
   return text;
 }
 
+/**
+ * The cue in the learner's language for an English or Indonesian screen.
+ *
+ * Vocabulary and phrase items created since the language matrix store the cue
+ * beside the Arabic prompt (`cueEn` / `cueId`). Older rows fall back to the
+ * shipped glossary (keyed by the German answer), and only then to the Arabic
+ * prompt — so an English or Indonesian learner never sees Arabic when a
+ * readable cue exists.
+ */
+function localisedMeaningFor(item: ReviewItemEntity, language: UiLanguage): string | null {
+  if (language === 'ar') return arabicMeaningFor(item);
+  const cue = language === 'en' ? item.cueEn?.trim() : item.cueId?.trim();
+  if (cue) return cue;
+  const answer = String(item.answerDe ?? '').trim();
+  const gloss = answer ? lookupWord(answer, language)?.meaning : null;
+  if (gloss && !ARABIC_SCRIPT.test(gloss)) return gloss;
+  return arabicMeaningFor(item);
+}
+
 /** The decided task for a row, or null when no task can be asked honestly. */
 export function buildReviewTask(item: ReviewItemEntity, language: UiLanguage = 'ar'): ReviewTask | null {
   const answer = String(item.answerDe ?? '').trim();
   if (!answer || !normalizeGermanAnswer(answer)) return null;
-  const meaning = arabicMeaningFor(item);
+  const meaning = localisedMeaningFor(item, language);
   if (!meaning) return null;
 
   const gloss = cleanArabicExplanation(item.explanationAr);

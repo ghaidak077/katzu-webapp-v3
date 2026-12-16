@@ -93,6 +93,7 @@ export interface StarterPhraseEntity {
   german: string;
   translation_en: string;
   translation_ar: string;
+  translation_id?: string;
   sort_order: number;
 }
 
@@ -112,6 +113,9 @@ export interface VocabularyEntity {
   translation_id?: string;
   example_de: string;
   example_ar: string;
+  /** Example translation in English / Indonesian (D1 carries English today). */
+  example_en?: string;
+  example_id?: string;
   topic: string;
   level: CEFRLevel;
 }
@@ -119,12 +123,22 @@ export interface VocabularyEntity {
 export interface GrammarEntity {
   id: string;
   title_ar: string;
+  /** Localised titles when the content row carries them (D1 `title_en`). */
+  title_en?: string;
+  title_id?: string;
   rule_de: string;
+  rule_en?: string;
+  rule_id?: string;
   rule_ar: string;
   level: CEFRLevel;
   explanation_ar: string;
+  /** Authored explanation in English / Indonesian; the helper falls back to `rule_de`. */
+  explanation_en?: string;
+  explanation_id?: string;
   example_de: string;
   example_ar: string;
+  example_en?: string;
+  example_id?: string;
 }
 
 /**
@@ -424,6 +438,13 @@ export interface ReviewItemEntity {
   sourceId?: number;
   /** The Arabic side — what the learner is asked to produce German for. */
   promptAr: string;
+  /**
+   * The same cue in English / Indonesian, stored when the item is created from
+   * a vocabulary row or phrase. Older rows lack it; the task builder then tries
+   * the shipped glossary before falling back to the Arabic prompt.
+   */
+  cueEn?: string;
+  cueId?: string;
   /**
    * The Arabic meaning of the sentence, kept separately from the visible prompt
    * for corrections (where the prompt is an instruction). Additive: rows written

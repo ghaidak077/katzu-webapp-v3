@@ -8,6 +8,7 @@ import type {
   VocabularyEntity,
 } from '@/types/models';
 import { germanNounPhrase, LEADING_ARTICLE } from '@/lib/utils/germanNoun';
+import { lookupWord } from '@/lib/vocabulary/wordGloss';
 
 /**
  * The memory engine: when to bring a piece of knowledge back.
@@ -291,7 +292,7 @@ export function buildReviewQueue<T extends Pick<ReviewItemEntity, 'dueAt' | 'kin
 /** A brand-new item is due immediately: the first retrieval should be soon. */
 function newReviewItem(
   base: Pick<ReviewItemEntity, 'kind' | 'refId' | 'promptAr' | 'answerDe'> &
-    Partial<Pick<ReviewItemEntity, 'sourceId' | 'meaningAr' | 'contextDe' | 'explanationAr' | 'pluralDe' | 'grammarId' | 'grammarReference' | 'scenarioId' | 'level'>>,
+    Partial<Pick<ReviewItemEntity, 'sourceId' | 'meaningAr' | 'contextDe' | 'explanationAr' | 'pluralDe' | 'grammarId' | 'grammarReference' | 'scenarioId' | 'level' | 'cueEn' | 'cueId'>>,
   now: number,
   userId: string,
 ): ReviewItemEntity {
@@ -301,6 +302,8 @@ function newReviewItem(
     refId: base.refId,
     sourceId: base.sourceId,
     promptAr: base.promptAr,
+    cueEn: base.cueEn,
+    cueId: base.cueId,
     meaningAr: base.meaningAr,
     answerDe: base.answerDe,
     contextDe: base.contextDe,
@@ -330,6 +333,8 @@ export function newReviewItemFromVocabulary(
       kind: 'vocab',
       refId: reviewRefId('vocab', vocabulary.id),
       promptAr: vocabulary.translation_ar,
+      cueEn: vocabulary.translation_en?.trim() || undefined,
+      cueId: vocabulary.translation_id?.trim() || lookupWord(vocabulary.german, 'id')?.meaning || undefined,
       // The article is part of the answer on purpose: gender is the detail
       // Arabic speakers most often lose, and 'close' feedback teaches it. It goes
       // through the shared helper so a row that already stores the article in
@@ -356,6 +361,8 @@ export function newReviewItemFromPhrase(
       kind: 'phrase',
       refId: reviewRefId('phrase', phrase.id),
       promptAr: phrase.translation_ar,
+      cueEn: phrase.translation_en?.trim() || undefined,
+      cueId: phrase.translation_id?.trim() || undefined,
       answerDe: phrase.german,
       scenarioId: phrase.scenario_id || undefined,
       level: phrase.level as CEFRLevel,

@@ -16,7 +16,7 @@ import { noGermanVoiceMessage } from '@/lib/speech/useSpeechOutput';
 import { sessionModeCopy } from '@/lib/conversation/turnPlan';
 import { freeSessionsCopy } from '@/lib/entitlement/trialCopy';
 import { noHintMessage } from '@/lib/conversation/failureCopy';
-import { scenarioGoalAr } from '@/lib/conversation/scenarioGoals.generated';
+import { scenarioGoal } from '@/lib/conversation/scenarioGoals.generated';
 import { track } from '@/lib/analytics/client';
 import { acquireUpdateHold } from '@/lib/pwa/updatePrompt';
 import type { SessionDebrief } from '@/lib/debrief/debrief';
@@ -426,14 +426,14 @@ export const LiveConversationScreen: React.FC<LiveConversationScreenProps> = ({
 
           <div className="min-w-0 flex-1 px-1">
             <p className="kz-ar-caption truncate text-center text-kz-ink">{characterNameAr}</p>
-            {/* The scene's goal, one authored Arabic sentence. It is the briefing
-                the practice chat used to hide inside a script. */}
-            {uiLanguage === 'ar' && scenarioGoalAr(scenarioId) && (
+            {/* The scene's goal in the learner's language — Arabic, English or
+                Indonesian — so every learner gets the same briefing under the title. */}
+            {scenarioGoal(scenarioId, uiLanguage) && (
               <p
                 data-testid="scenario-goal"
                 className="kz-ar-micro mt-0.5 truncate text-center text-kz-inkDim"
               >
-                {t('conv.mission', { goal: scenarioGoalAr(scenarioId) })}
+                {t('conv.mission', { goal: scenarioGoal(scenarioId, uiLanguage) })}
               </p>
             )}
             <div className="mt-1 flex items-center justify-center gap-2">

@@ -8,6 +8,7 @@ import type { VocabularyEntity } from '@/types/models';
 import { normalizedPartOfSpeech } from '@/lib/utils/scenarioVocab';
 import { useLanguage } from '@/lib/i18n/LanguageProvider';
 import { translate, type UiStringKey } from '@/lib/i18n/strings';
+import { contentTranslation } from '@/lib/i18n/contentTranslation';
 import type { UiLanguage } from '@/lib/i18n/languages';
 
 /**
@@ -69,12 +70,13 @@ export const WordInsightBottomSheet: React.FC<WordInsightBottomSheetProps> = ({
    * carries Arabic and English only: Indonesian falls back to English, and Arabic
    * stays the last resort rather than an empty card.
    */
-  const meaning =
+  const meaning = contentTranslation(word, uiLanguage);
+  const example =
     uiLanguage === 'ar'
-      ? word?.translation_ar
+      ? word?.example_ar
       : uiLanguage === 'id'
-        ? word?.translation_id || word?.translation_en || word?.translation_ar
-        : word?.translation_en || word?.translation_ar;
+        ? word?.example_id || word?.example_en || ''
+        : word?.example_en || '';
   const { speak } = useSpeechOutput();
 
   if (!word) return null;
@@ -157,7 +159,11 @@ export const WordInsightBottomSheet: React.FC<WordInsightBottomSheetProps> = ({
             <GermanText className="text-sm font-semibold text-text-primary block">
               {word.example_de}
             </GermanText>
-            <div className="text-xs text-text-secondary font-arabic">{word.example_ar}</div>
+            {example ? (
+              <div className={uiLanguage === 'ar' ? 'text-xs text-text-secondary font-arabic' : 'text-xs text-text-secondary'}>
+                {example}
+              </div>
+            ) : null}
           </div>
         )}
 

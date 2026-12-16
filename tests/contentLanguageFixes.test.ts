@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { INTRO_SCENARIO_ID, selectDailyMission, type ScenarioLevelIndex } from '../src/lib/mission/selectMission';
-import { contentTranslation, hasUsableTranslation } from '../src/lib/i18n/contentTranslation';
+import {
+  contentTranslation,
+  grammarExample,
+  grammarExplanation,
+  hasUsableTranslation,
+} from '../src/lib/i18n/contentTranslation';
 import { generateQuizQuestions } from '../src/lib/utils/quizGenerator';
 import type { StarterPhraseEntity, VocabularyEntity } from '../src/types/models';
 
@@ -56,6 +61,12 @@ describe('content translation by UI language', () => {
     expect(hasUsableTranslation(arabicOnly, 'ar')).toBe(true);
   });
 
+  it('gives Indonesian a glossary meaning when the row has no translation_id', () => {
+    expect(
+      contentTranslation({ translation_ar: 'قهوة', translation_en: 'Coffee', german: 'Kaffee' }, 'id'),
+    ).toBe('kopi');
+  });
+
   it('builds English quiz options in English', () => {
     const vocab = [
       { id: 1, german: 'Kaffee', article: 'der', part_of_speech: 'Noun', translation_ar: 'قهوة', translation_en: 'Coffee', example_de: '', example_ar: '', topic: 'food', level: 'A1' },
@@ -68,5 +79,34 @@ describe('content translation by UI language', () => {
     for (const question of questions) {
       expect(question.options.some((option) => /[\u0600-\u06FF]/.test(option))).toBe(false);
     }
+  });
+});
+
+describe('grammar content in each UI language', () => {
+  const row = {
+    explanation_ar: 'شرح عربي',
+    explanation_en: 'English explanation',
+    explanation_id: '',
+    rule_de: 'Deutsche Regel',
+    example_ar: 'مثال عربي',
+    example_en: 'English example',
+    example_id: '',
+  };
+
+  it('reads the authored explanation in Arabic and English', () => {
+    expect(grammarExplanation(row, 'ar')).toBe('شرح عربي');
+    expect(grammarExplanation(row, 'en')).toBe('English explanation');
+  });
+
+  it('falls back to the German rule instead of Arabic when no translation exists', () => {
+    const noEnglish = { ...row, explanation_en: '' };
+    expect(grammarExplanation(noEnglish, 'en')).toBe('Deutsche Regel');
+    expect(grammarExplanation(noEnglish, 'id')).toBe('Deutsche Regel');
+  });
+
+  it('returns the example translation only when the language has one', () => {
+    expect(grammarExample(row, 'ar')).toBe('مثال عربي');
+    expect(grammarExample(row, 'en')).toBe('English example');
+    expect(grammarExample({ ...row, example_en: '' }, 'en')).toBe('');
   });
 });

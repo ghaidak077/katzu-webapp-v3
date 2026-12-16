@@ -141,3 +141,43 @@ describe('helpers', () => {
     expect(grammarLevelSort('B2', 'A1')).toBeGreaterThan(0);
   });
 });
+
+describe('grammar exercises in English and Indonesian', () => {
+  const row: Pick<GrammarEntity, 'id' | 'example_de' | 'rule_de' | 'example_ar' | 'rule_ar' | 'title_ar'> = {
+    id: 'g_articles_a1',
+    title_ar: 'أدوات التعريف والتنكير',
+    rule_de: 'Bestimmte Artikel: der (maskulin), die (feminin), das (neutral).',
+    rule_ar: 'في الألمانية لكل اسم جنس محدد يجب حفظه مع الكلمة.',
+    example_de: 'Der Kaffee ist heiss.',
+    example_ar: 'القهوة ساخنة.',
+  };
+
+  it('never shows Arabic prompts on an English or Indonesian screen', () => {
+    for (const language of ['en', 'id'] as const) {
+      for (const exercise of buildGrammarExercises(row, seededRng(42), language)) {
+        expect(exercise.promptAr).not.toMatch(/[\u0600-\u06FF]/);
+        expect(exercise.displayAr ?? '').not.toMatch(/[\u0600-\u06FF]/);
+      }
+    }
+  });
+
+  it('uses the English translation as the translate cue when the row has one', () => {
+    const withEnglish = { ...row, example_en: 'The coffee is hot.' };
+    const exercises = buildGrammarExercises(withEnglish, seededRng(42), 'en');
+    expect(exercises.map((exercise) => exercise.kind)).toEqual(['fill', 'reorder', 'translate']);
+    expect(exercises[2]?.displayAr).toBe('The coffee is hot.');
+  });
+
+  it('keeps three exercises without Arabic when the row has no translation', () => {
+    const exercises = buildGrammarExercises(row, seededRng(42), 'en');
+    expect(exercises).toHaveLength(3);
+    expect(exercises.map((exercise) => exercise.kind)).toEqual(['fill', 'reorder', 'fill']);
+  });
+
+  it('writes the mistake rule in the learner language', () => {
+    const exercises = buildGrammarExercises(row, seededRng(42), 'en');
+    const miss = grammarAttemptMistake(row, exercises[0]!, 'Der Kaffee', 'en');
+    expect(miss.grammarRule).not.toMatch(/[\u0600-\u06FF]/);
+    expect(miss.grammarRule).toContain('articles');
+  });
+});

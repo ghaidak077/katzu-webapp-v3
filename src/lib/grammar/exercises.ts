@@ -1,4 +1,6 @@
 import type { CEFRLevel, GrammarEntity } from '@/types/models';
+import type { UiLanguage } from '@/lib/i18n/languages';
+import { grammarTitle } from '@/lib/content/titles';
 import { normalizeGermanAnswer } from '@/lib/srs/engine';
 import { hashString, seededRng } from '../utils/seededRng';
 
@@ -51,34 +53,55 @@ function sourceSentence(row: Pick<GrammarEntity, 'example_de' | 'rule_de'>): str
   return sentence.replace(/\s+/g, ' ');
 }
 
-const FILL_PROMPTS = [
-  'أكمل الفراغ بالكلمة الصحيحة:',
-  'ضع الكلمة المناسبة في الفراغ:',
-];
-const TRANSLATE_PROMPTS = [
-  'ترجم إلى الألمانية:',
-  'كتبها بالألمانية:',
-];
+const FILL_PROMPTS: Record<UiLanguage, string[]> = {
+  ar: ['أكمل الفراغ بالكلمة الصحيحة:', 'ضع الكلمة المناسبة في الفراغ:'],
+  en: ['Fill in the blank with the right word:', 'Put the right word in the gap:'],
+  id: ['Isi bagian rumpang dengan kata yang tepat:', 'Letakkan kata yang tepat di bagian rumpang:'],
+};
+const TRANSLATE_PROMPTS: Record<UiLanguage, string[]> = {
+  ar: ['ترجم إلى الألمانية:', 'كتبها بالألمانية:'],
+  en: ['Translate into German:', 'Write it in German:'],
+  id: ['Terjemahkan ke bahasa Jerman:', 'Tulis dalam bahasa Jerman:'],
+};
+const REORDER_PROMPT: Record<UiLanguage, string> = {
+  ar: 'رتّب الكلمات لتكوين جملة صحيحة:',
+  en: 'Put the words in order to make a correct sentence:',
+  id: 'Susun kata-kata menjadi kalimat yang benar:',
+};
 
 /**
  * Builds 3 exercises for one grammar row: fill-the-gap, word-order, and
- * translate-from-Arabic. Every answer is the row's own German sentence.
+ * translate-from-the-learner-language. Every answer is the row's own German
+ * sentence. Prompts and the translation cue are in `language`; when a grammar
+ * row has no translation in that language, the third exercise becomes a second
+ * gap-fill instead of showing Arabic on an English or Indonesian screen.
  */
 export function buildGrammarExercises(
-  row: Pick<GrammarEntity, 'id' | 'example_de' | 'rule_de' | 'example_ar' | 'rule_ar'>,
+  row: Pick<
+    GrammarEntity,
+    'id' | 'example_de' | 'rule_de' | 'example_ar' | 'rule_ar' | 'example_en' | 'example_id' | 'explanation_en' | 'explanation_id'
+  >,
   rng: () => number = seededRng(hashString(row.id)),
+  language: UiLanguage = 'ar',
 ): GrammarExercise[] {
   const sentence = sourceSentence(row);
   if (!sentence) return [];
   const arabic = (row.example_ar || row.rule_ar || '').trim();
+  const learnerCue =
+    language === 'ar'
+      ? arabic
+      : language === 'en'
+        ? (row.example_en || row.explanation_en || '').trim()
+        : (row.example_id || row.example_en || row.explanation_id || row.explanation_en || '').trim();
 
   // ---- fill: the content word at the row's "watch-out" position is masked ----
   const words = sentence.split(' ');
   const fillIndex = Math.min(words.length - 1, Math.max(1, Math.floor(words.length / 2)));
   const gapAnswer = words[fillIndex];
+  const fillPrompts = FILL_PROMPTS[language];
   const fill: GrammarExercise = {
     kind: 'fill',
-    promptAr: FILL_PROMPTS[Math.floor(rng() * FILL_PROMPTS.length)],
+    promptAr: fillPrompts[Math.floor(rng() * fillPrompts.length)],
     answerDe: sentence,
     displayDe: `${words.slice(0, fillIndex).join(' ')} ____ ${words.slice(fillIndex + 1).join(' ')}`,
     gapAnswer,
@@ -113,17 +136,36 @@ export function buildGrammarExercises(
   );
   const reorder: GrammarExercise = {
     kind: 'reorder',
-    promptAr: 'رتّب الكلمات لتكوين جملة صحيحة:',
+    promptAr: REORDER_PROMPT[language],
     answerDe: sentence,
     tokens,
   };
 
-  // ---- translate: Arabic → German production, the hardest retrieval ----
+  // No translation for this learner language yet: a second gap-fill on another
+  // word of the same sentence keeps three honest exercises without Arabic.
+  if (language !== 'ar' && !learnerCue) {
+    const altIndex = words.length > 1 ? (fillIndex === 0 ? 1 : 0) : -1;
+    if (altIndex < 0 || altIndex === fillIndex) return [fill, reorder];
+    return [
+      fill,
+      reorder,
+      {
+        kind: 'fill',
+        promptAr: fillPrompts[1],
+        answerDe: sentence,
+        displayDe: `${words.slice(0, altIndex).join(' ')} ____ ${words.slice(altIndex + 1).join(' ')}`,
+        gapAnswer: words[altIndex],
+      },
+    ];
+  }
+
+  // ---- translate: learner language → German production, the hardest retrieval ----
+  const translatePrompts = TRANSLATE_PROMPTS[language];
   const translate: GrammarExercise = {
     kind: 'translate',
-    promptAr: arabic ? TRANSLATE_PROMPTS[Math.floor(rng() * TRANSLATE_PROMPTS.length)] : TRANSLATE_PROMPTS[0],
+    promptAr: learnerCue ? translatePrompts[Math.floor(rng() * translatePrompts.length)] : translatePrompts[0],
     answerDe: sentence,
-    displayAr: arabic || undefined,
+    displayAr: learnerCue || undefined,
   };
 
   return [fill, reorder, translate];
@@ -150,14 +192,20 @@ export function gradeGrammarAttempt(exercise: GrammarExercise, given: string): '
 
 /** The mistake row a wrong attempt produces (feeds the existing memory). */
 export function grammarAttemptMistake(
-  row: Pick<GrammarEntity, 'id' | 'title_ar' | 'rule_ar'>,
+  row: Pick<GrammarEntity, 'id' | 'title_ar' | 'rule_ar' | 'rule_de'> & Partial<Pick<GrammarEntity, 'title_en' | 'title_id' | 'rule_en' | 'rule_id'>>,
   exercise: GrammarExercise,
   given: string,
+  language: UiLanguage = 'ar',
 ): { original: string; corrected: string; grammarRule: string; grammarId: string } {
+  const title = grammarTitle(row, language);
+  const rule =
+    language === 'ar'
+      ? row.rule_ar
+      : (language === 'en' ? row.rule_en : row.rule_id || row.rule_en) || row.rule_de || row.rule_ar;
   return {
     original: given.trim() || exercise.displayDe || '—',
     corrected: exercise.answerDe,
-    grammarRule: `${row.title_ar} — ${row.rule_ar}`,
+    grammarRule: `${title} — ${rule}`,
     grammarId: row.id,
   };
 }
