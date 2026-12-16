@@ -151,7 +151,7 @@ export const AskKatzuScreen: React.FC<AskKatzuScreenProps> = ({ onBack, onOpenSu
           type="button"
           onClick={onBack}
           aria-label={t('ask.back')}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-kz-inkDim"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-kz-inkDim"
         >
           <ArrowRight className="h-5 w-5" />
         </button>
@@ -191,7 +191,7 @@ export const AskKatzuScreen: React.FC<AskKatzuScreenProps> = ({ onBack, onOpenSu
                   setQuestion(suggestion.prompt);
                   setError(null);
                 }}
-                className="kz-ar-micro rounded-full border border-white/10 bg-white/5 px-3 py-1.5 font-semibold text-kz-inkDim transition-colors pointer-hover:border-primary/50 pointer-hover:text-primary"
+                className="kz-ar-micro inline-flex min-h-touch items-center rounded-full border border-white/10 bg-white/5 px-3 py-1.5 font-semibold text-kz-inkDim transition-colors pointer-hover:border-primary/50 pointer-hover:text-primary"
               >
                 {suggestion.label}
               </button>

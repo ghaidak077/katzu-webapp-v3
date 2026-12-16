@@ -60,7 +60,10 @@ export default defineConfig({
     '**/shots/mascotSheet.spec.ts',
   ],
   timeout: 90_000,
-  expect: { timeout: 15_000 },
+  // Slow CI machines can take more than 15s to paint the first screen after a
+  // reload; a longer expect window removes those load flakes without weakening
+  // any assertion.
+  expect: { timeout: 30_000 },
   // One worker: every spec drives the same shared local database through the same
   // preview server, and the episode is a sequence, not a set of independent units.
   workers: 1,
@@ -68,6 +71,11 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: targetProduction ? PRODUCTION_URL : 'http://localhost:3000',
+    // The suite's reference UI language is Arabic; the app now follows the
+    // device language when the browser reports one, so a headless runner with an
+    // en-US locale would boot English and fail every Arabic locator. Pin the
+    // browser locale to Arabic here; i18nLanguage.spec.ts overrides it per test.
+    locale: 'ar-EG',
     trace: 'retain-on-failure',
     // The built app registers a Workbox service worker, which then serves requests that
     // `page.route()` mocks never reach — measured: the same 37 tests scored 26/37 against

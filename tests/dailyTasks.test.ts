@@ -35,7 +35,8 @@ describe('daily tasks', () => {
   });
 
   it('completes the review batch at the floor, or when the queue is emptied', () => {
-    expect(reviewTaskDone(0, 0)).toBe(false);
+    // An empty queue satisfies the batch with no review needed.
+    expect(reviewTaskDone(0, 0)).toBe(true);
     expect(reviewTaskDone(1, 0)).toBe(true);
     expect(reviewTaskDone(1, 3)).toBe(false);
     expect(reviewTaskDone(REVIEW_BATCH_SIZE, 3)).toBe(true);
@@ -62,7 +63,7 @@ describe('daily tasks', () => {
   });
 
   it('counts done tasks and only reports all-done when all three are', () => {
-    const partial = dailyTaskStatuses({ ...base, sessionsToday: 1, grammarAttemptsToday: 1 });
+    const partial = dailyTaskStatuses({ ...base, sessionsToday: 1, grammarAttemptsToday: 1, reviewDue: 3 });
     expect(dailyTasksDoneCount(partial)).toBe(2);
     expect(allDailyTasksDone(partial)).toBe(false);
 

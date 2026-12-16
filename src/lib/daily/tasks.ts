@@ -98,8 +98,12 @@ export interface DailyTaskStatus extends DailyTaskDefinition {
 /** The review task's own rule, exposed because the writer stamps it too. */
 export function reviewTaskDone(repsToday: number, dueCount: number): boolean {
   const reps = Math.max(0, Math.floor(repsToday || 0));
-  if (reps <= 0) return false;
-  return reps >= REVIEW_BATCH_SIZE || Math.max(0, dueCount || 0) === 0;
+  const due = Math.max(0, dueCount || 0);
+  // An empty queue means there is nothing to review today, so the batch is
+  // already satisfied — otherwise a learner with no due items could never
+  // finish the review task or keep a streak.
+  if (due === 0) return true;
+  return reps >= REVIEW_BATCH_SIZE;
 }
 
 function taskStatus(def: DailyTaskDefinition, evidence: DailyTaskEvidence): DailyTaskStatus {
@@ -116,11 +120,12 @@ function taskStatus(def: DailyTaskDefinition, evidence: DailyTaskEvidence): Dail
       const reps = Math.max(0, evidence.reviewRepsToday || 0);
       // Monotonic: once the day row recorded the batch, a later due item cannot
       // un-complete it (see `reviewCompleted`).
-      const done = evidence.reviewCompleted === true || reviewTaskDone(reps, evidence.reviewDue);
+      const due = Math.max(0, evidence.reviewDue || 0);
+      const done = evidence.reviewCompleted === true || reviewTaskDone(reps, due);
       return {
         ...def,
         done,
-        progress: Math.min(reps, REVIEW_BATCH_SIZE),
+        progress: done && due === 0 ? REVIEW_BATCH_SIZE : Math.min(reps, REVIEW_BATCH_SIZE),
         target: REVIEW_BATCH_SIZE,
       };
     }

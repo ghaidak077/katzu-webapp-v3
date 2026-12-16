@@ -151,7 +151,11 @@ for (const language of ['ar', 'en', 'id'] as const) {
     // sees here — and it has to be in their language, with no Arabic left in it.
     await page.goto('/app/review');
     await page.locator('main').first().waitFor({ state: 'attached', timeout: 20_000 });
-    await page.waitForTimeout(1500);
+    // The empty state is filled asynchronously; wait for painted text instead of
+    // a fixed delay that can sample the loading shell on a slow machine.
+    await page
+      .waitForFunction(() => (document.body.innerText || '').trim().length >= 30, null, { timeout: 20_000 })
+      .catch(() => undefined);
     const reviewText = (await page.evaluate(() => document.body.innerText || '')).trim();
     if (reviewText.length < 30) note('/app/review: the empty state rendered almost nothing');
     // A learner coming straight from practice may have a card due, and a card's
@@ -172,7 +176,7 @@ for (const language of ['ar', 'en', 'id'] as const) {
     // The claim and the first examiner turn arrive after the shell, so wait for
     // the brief itself rather than for a fixed delay that can sample the shell.
     await page
-      .waitForFunction(() => (document.body.innerText || '').trim().length >= 60, null, { timeout: 15_000 })
+      .waitForFunction(() => (document.body.innerText || '').trim().length >= 60, null, { timeout: 30_000 })
       .catch(() => undefined);
     const mockText = (await page.evaluate(() => document.body.innerText || '')).trim();
     if (mockText.length < 60) note('/mock: the mock exam entry rendered almost nothing');

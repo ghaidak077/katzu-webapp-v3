@@ -365,7 +365,7 @@ export const WritingScreen: React.FC<WritingScreenProps> = ({ onBack, onOpenSubs
                       track('word_bank_tapped', { skill: 'writing' });
                       setText((prev) => (prev ? `${prev} ${word}` : word));
                     }}
-                    className="rounded-xl border border-border-subtle bg-surface-subtle px-2.5 py-1 font-german text-sm text-text-primary transition-colors pointer-hover:border-primary/50"
+                    className="inline-flex min-h-touch min-w-touch items-center justify-center rounded-xl border border-border-subtle bg-surface-subtle px-2.5 py-1 font-german text-sm text-text-primary transition-colors pointer-hover:border-primary/50"
                   >
                     {word}
                   </button>

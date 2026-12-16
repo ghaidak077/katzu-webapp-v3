@@ -428,7 +428,7 @@ export const LiveConversationScreen: React.FC<LiveConversationScreenProps> = ({
             <p className="kz-ar-caption truncate text-center text-kz-ink">{characterNameAr}</p>
             {/* The scene's goal, one authored Arabic sentence. It is the briefing
                 the practice chat used to hide inside a script. */}
-            {scenarioGoalAr(scenarioId) && (
+            {uiLanguage === 'ar' && scenarioGoalAr(scenarioId) && (
               <p
                 data-testid="scenario-goal"
                 className="kz-ar-micro mt-0.5 truncate text-center text-kz-inkDim"

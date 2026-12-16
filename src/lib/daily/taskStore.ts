@@ -66,6 +66,9 @@ export async function markScenarioTaskDone(now: number = Date.now()): Promise<vo
   const dateKey = localDateKey(new Date(now));
   const row = await loadOrCreate(dateKey, now);
   row.scenario = true;
+  // Nothing due means the review task is already satisfied; record it so the
+  // day row (and the streak) stays in agreement with the panel.
+  if ((await countDueNow(now)) === 0) row.review = true;
   await db.daily_tasks.put(finalize(row, now));
 }
 
@@ -74,6 +77,7 @@ export async function markGrammarTaskDone(now: number = Date.now()): Promise<voi
   const dateKey = localDateKey(new Date(now));
   const row = await loadOrCreate(dateKey, now);
   row.grammar = true;
+  if ((await countDueNow(now)) === 0) row.review = true;
   await db.daily_tasks.put(finalize(row, now));
 }
 

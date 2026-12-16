@@ -122,6 +122,11 @@ test('day 0: the sheet carries the destinations and nothing about later', async 
 });
 
 test('each destination in the sheet is one tap from the home screen', async ({ page }) => {
+  // The sheet rises from the bottom edge; on a slow machine its transform can
+  // still be interpolating when the row is tapped. Reduced motion is a real
+  // setting the app supports (it snaps the sheet), and it also makes this tap
+  // target stable for the click.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await setSwitch(page, '1');
   await bootSignedIn(page);
   // One finished session, because four of these rows are the Practice tab's and

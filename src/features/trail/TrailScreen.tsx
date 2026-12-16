@@ -48,6 +48,7 @@ import {
   type SessionStage,
 } from '@/lib/units/progress';
 import { scenarioTitle, unitTitle } from '@/lib/content/titles';
+import { INTRO_SCENARIO_ID } from '@/lib/mission/selectMission';
 
 /** V31: agreement for the review strip's title. See `arabicCount`. */
 // The bare count noun lives with the other Arabic count forms, so a language
@@ -281,7 +282,15 @@ export const TrailScreen: React.FC<TrailScreenProps> = ({
   );
   const startable = (scenarioId?: string) =>
     scenarioId && downloadedIds.has(scenarioId) && unlockedIds.has(scenarioId) ? scenarioId : undefined;
+  // The arrival is the story's prologue: until the learner has met it, the Path
+  // names it first — the same scene Home opens with — then follows the path order.
+  const introIsOpening =
+    downloadedIds.has(INTRO_SCENARIO_ID) &&
+    !trainingRecords.some((record) => record.scenarioId === INTRO_SCENARIO_ID && record.studiedAt) &&
+    !sessions.some((session) => session.scenarioId === INTRO_SCENARIO_ID) &&
+    !new Set(evidence.completedIds).has(INTRO_SCENARIO_ID);
   const nextScenarioId =
+    (introIsOpening ? INTRO_SCENARIO_ID : undefined) ??
     startable(recommendation?.scenarioId) ??
     startable(sessionPlan.steps.find((step) => step.kind === 'scenario')?.scenarioId) ??
     [...unlockedIds].find(
@@ -289,6 +298,11 @@ export const TrailScreen: React.FC<TrailScreenProps> = ({
     ) ??
     scenarios[0]?.id;
   const nextScenario = scenarios.find((scenario) => scenario.id === nextScenarioId);
+  // While the arrival prologue leads the hero, the unit below still marks the
+  // Path's recommended lesson as the one in progress, so the ladder stays useful.
+  const currentLessonId = introIsOpening
+    ? (startable(recommendation?.scenarioId) ?? nextScenarioId)
+    : nextScenarioId;
 
   // The open unit is the one holding the next situation, so the row the hero
   // names is the row in view. The ladder's own current unit is the fallback —
@@ -296,7 +310,7 @@ export const TrailScreen: React.FC<TrailScreenProps> = ({
   // showed no current lesson at all.
   const unitHasRows = (entry: (typeof unitProgress)[number]) =>
     !entry.locked && entry.unit.scenarioIds.some((scenarioId) => downloadedIds.has(scenarioId));
-  const heroUnit = nextScenario ? unitForScenario(nextScenario.id)?.id : undefined;
+  const heroUnit = nextScenario && !introIsOpening ? unitForScenario(nextScenario.id)?.id : undefined;
   const currentUnitId =
     unitProgress.find((entry) => entry.unit.id === heroUnit && unitHasRows(entry))?.unit.id ??
     unitProgress.find((entry) => entry.current && unitHasRows(entry))?.unit.id ??
@@ -670,7 +684,7 @@ export const TrailScreen: React.FC<TrailScreenProps> = ({
                   <ol className="mt-1" data-testid="trail-timeline">
                     {rows.map((scenario, rowIndex) => {
                       const done = isDone(scenario.id);
-                      const current = scenario.id === nextScenarioId;
+                      const current = scenario.id === currentLessonId;
                       const last = rowIndex === rows.length - 1;
                       return (
                         <li

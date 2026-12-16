@@ -15,6 +15,7 @@ import { BookOpen, CheckCircle, Lock, MessagesSquare, Sparkles } from 'lucide-re
 import { BackButton } from '@/components/common/BackButton';
 import { useLanguage } from '@/lib/i18n/LanguageProvider';
 import { scenarioTitle } from '@/lib/content/titles';
+import { contentTranslation } from '@/lib/i18n/contentTranslation';
 
 export interface ScenarioDetailScreenProps {
   scenarioId: string;
@@ -301,7 +302,7 @@ export const ScenarioDetailScreen: React.FC<ScenarioDetailScreenProps> = ({
             {starterPhrases.slice(0, 3).map((sp) => (
               <div key={sp.id} className="p-3 rounded-2xl bg-surface-subtle border border-border-subtle text-xs">
                 <GermanText className="font-bold text-text-primary block mb-0.5">{sp.german}</GermanText>
-                <div className="text-text-secondary font-arabic">{sp.translation_ar}</div>
+                <div className="text-text-secondary font-arabic">{contentTranslation(sp, uiLanguage)}</div>
               </div>
             ))}
           </div>

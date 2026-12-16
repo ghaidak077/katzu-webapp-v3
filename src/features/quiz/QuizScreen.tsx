@@ -80,11 +80,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     const built = generateQuizQuestions(
       vocabularyWithinLevelRadius(vocabQ || [], user?.cefrLevel),
       phrasesQ || [],
-      quizRngForScenario(scenarioId)
+      quizRngForScenario(scenarioId),
+      4,
+      uiLanguage
     );
     if (built.length > 0) questionsRef.current = built;
     return built;
-  }, [contentReady, vocabQ, phrasesQ, user?.cefrLevel, scenarioId]);
+  }, [contentReady, vocabQ, phrasesQ, user?.cefrLevel, scenarioId, uiLanguage]);
 
   // Heal stale content on entry: earlier D1 uploads shipped some garbled
   // Arabic translations that persisted in the device's Dexie cache forever,

@@ -60,7 +60,9 @@ test('Journey Home names the day\'s three tasks', async ({ page }) => {
   await expect(panel.getByRole('button', { name: /محادثة مشهد واحدة/ })).toBeVisible();
   await expect(panel.getByRole('button', { name: /خطوة قواعد واحدة/ })).toBeVisible();
   await expect(panel.getByRole('button', { name: /دفعة مراجعة/ })).toBeVisible();
-  await expect(panel.getByText('0 / 3')).toBeVisible();
+  // Nothing is due for review, so the review task is already satisfied and the
+  // learner sees two open tasks rather than a task they can never finish.
+  await expect(panel.getByText('1 / 3')).toBeVisible();
 });
 
 test('a completed day renders as done and starts the daily streak', async ({ page }) => {

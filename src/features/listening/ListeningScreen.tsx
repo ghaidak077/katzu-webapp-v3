@@ -49,7 +49,7 @@ function speechIsAvailable(): boolean {
  * still works rather than becoming a dead end.
  */
 export const ListeningScreen: React.FC<ListeningScreenProps> = ({ onBack }) => {
-  const { t } = useLanguage();
+  const { t, uiLanguage } = useLanguage();
   const user = useLiveQuery(() => db.users.get('current_user'));
 
   const [queue, setQueue] = useState<DrillItem[] | null>(null);
@@ -83,7 +83,7 @@ export const ListeningScreen: React.FC<ListeningScreenProps> = ({ onBack }) => {
         db.vocabulary.toArray().catch(() => []),
         db.starter_phrases.toArray().catch(() => []),
       ]);
-      setQueue(buildDrillQueue({ vocabulary, phrases }, user.cefrLevel || 'A1', DRILL_SIZE));
+      setQueue(buildDrillQueue({ vocabulary, phrases }, user.cefrLevel || 'A1', DRILL_SIZE, Math.random, new Set(), uiLanguage));
     })();
   }, [user]);
 
@@ -313,7 +313,7 @@ export const ListeningScreen: React.FC<ListeningScreenProps> = ({ onBack }) => {
                           track('word_bank_tapped', { skill: 'listening' });
                           setTyped((prev) => (prev ? `${prev} ${word}` : word));
                         }}
-                        className="rounded-xl border border-border-subtle bg-surface-subtle px-2.5 py-1 font-german text-sm text-text-primary transition-colors pointer-hover:border-primary/50"
+                        className="inline-flex min-h-touch min-w-touch items-center justify-center rounded-xl border border-border-subtle bg-surface-subtle px-2.5 py-1 font-german text-sm text-text-primary transition-colors pointer-hover:border-primary/50"
                       >
                         {word}
                       </button>

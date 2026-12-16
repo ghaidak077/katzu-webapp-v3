@@ -971,7 +971,27 @@ a,
 [data-testid='conversation-transcript'] {
   touch-action: pan-x pan-y pinch-zoom;
 }
-.kz-viewport-pin {
+  .kz-viewport-pin {
   height: 100vh;
   height: 100dvh;
+}
+
+/* Latin UI keeps the Satoshi face, even on elements that carry an Arabic
+   typography class for their size or weight. Cairo is the Arabic face; an
+   English or Indonesian screen must not inherit it. */
+html[lang='en'] body,
+html[lang='id'] body,
+html[lang='en'] .font-arabic,
+html[lang='id'] .font-arabic,
+html[lang='en'] .kz-ar-display,
+html[lang='en'] .kz-ar-title,
+html[lang='en'] .kz-ar-body,
+html[lang='en'] .kz-ar-caption,
+html[lang='en'] .kz-ar-micro,
+html[lang='id'] .kz-ar-display,
+html[lang='id'] .kz-ar-title,
+html[lang='id'] .kz-ar-body,
+html[lang='id'] .kz-ar-caption,
+html[lang='id'] .kz-ar-micro {
+  font-family: 'Satoshi', sans-serif;
 }

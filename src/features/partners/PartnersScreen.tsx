@@ -180,7 +180,7 @@ export const PartnersScreen: React.FC = () => {
                 ? t('partners.failed')
                 : t('partners.loading')}
             </p>
-            <Button variant="secondary" size="sm" onClick={() => void load()}>
+            <Button variant="secondary" size="sm" className="min-h-touch" onClick={() => void load()}>
               {t('partners.retry')}
             </Button>
           </div>
@@ -218,7 +218,7 @@ export const PartnersScreen: React.FC = () => {
           <p className="text-micro text-text-secondary leading-relaxed whitespace-pre-line font-arabic">
             {sample}
           </p>
-          <Button variant="secondary" size="sm" onClick={() => void copy(sample, 'message')}>
+          <Button variant="secondary" size="sm" className="min-h-touch" onClick={() => void copy(sample, 'message')}>
             {copied === 'message' ? <Check className="w-4 h-4 me-1.5" /> : <Copy className="w-4 h-4 me-1.5" />}
             {copied === 'message' ? t('partners.copied') : t('partners.copyMessage')}
           </Button>

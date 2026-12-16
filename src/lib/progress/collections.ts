@@ -12,6 +12,7 @@ import { categoryLabel, classifyMistake, type MistakeCategory } from '@/lib/coac
 import { translate, type UiStringKey } from '@/lib/i18n/strings';
 import { grammarTitle, scenarioTitle } from '@/lib/content/titles';
 import type { UiLanguage } from '@/lib/i18n/languages';
+import { contentTranslation } from '@/lib/i18n/contentTranslation';
 
 /**
  * The Progress screen's two lists.
@@ -99,7 +100,7 @@ export function buildVocabularyEntries(
     entries.push({
       id: word.id,
       de: germanNounPhrase(word.article, word.german),
-      ar: word.translation_ar || word.example_ar || '',
+      ar: contentTranslation(word, language) || (language === 'ar' ? word.example_ar || '' : ''),
       level: word.level,
       topic: word.topic || '',
       state,

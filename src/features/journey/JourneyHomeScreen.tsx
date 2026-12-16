@@ -8,6 +8,8 @@ import { expiryNoticeAr } from '@/lib/entitlement/expiry';
 import { servedLevel } from '@/lib/entitlement/trial';
 import { BorderBeam } from '@/components/effects/BorderBeam';
 import { selectDailyMission, INTRO_SCENARIO_ID } from '@/lib/mission/selectMission';
+import { recommendScenario } from '@/lib/units/progress';
+import { unitGoalForLearnerGoal } from '@/lib/units/units';
 import { readDailyTasks } from '@/lib/daily/taskStore';
 import type { DailyTaskKind } from '@/lib/daily/tasks';
 import { DailyTasksPanel } from '@/features/journey/DailyTasksPanel';
@@ -295,6 +297,46 @@ export const JourneyHomeScreen: React.FC<JourneyHomeScreenProps> = ({
   );
 
   /**
+   * The Path's own next-scene recommendation, derived from the same recorded
+   * evidence the Path screen reads. Passing it into the mission selector is what
+   * keeps Home and the Path from naming two different next scenes.
+   */
+  const pathRecommendation = useMemo(() => {
+    const completed = new Set<string>();
+    const studied = new Set<string>();
+    const practised = new Set<string>();
+    for (const [scenarioId, entry] of Object.entries(capability.byScenario)) {
+      if (entry.state === 'INDEPENDENT' || entry.state === 'RETAINED') completed.add(scenarioId);
+      if (entry.state !== 'NOT_STARTED') {
+        studied.add(scenarioId);
+        practised.add(scenarioId);
+      }
+    }
+    for (const record of training) {
+      if (record.studiedAt) studied.add(record.scenarioId);
+      if (record.quizAttempted) practised.add(record.scenarioId);
+    }
+    for (const [scenarioId, rows] of Object.entries(data?.sessionsByScenario ?? {})) {
+      if (rows.length > 0) {
+        studied.add(scenarioId);
+        practised.add(scenarioId);
+      }
+    }
+    const started = new Set<string>([...studied, ...practised]);
+    return recommendScenario({
+      level,
+      goal: unitGoalForLearnerGoal(user?.primaryGoal),
+      evidence: {
+        completedIds: [...completed],
+        startedIds: [...started],
+        studiedIds: [...studied],
+        practisedIds: [...practised],
+      },
+      lastEase: user?.lastSessionEase ?? null,
+    });
+  }, [capability, data, training, level, user?.primaryGoal, user?.lastSessionEase]);
+
+  /**
    * The selector's input, built once.
    *
    * `mission` is the plan the app commits to (review first while the review is
@@ -346,8 +388,9 @@ export const JourneyHomeScreen: React.FC<JourneyHomeScreenProps> = ({
       // changes WHICH mission is chosen.
       targetDate: user?.targetDate,
       targetDateKind: user?.targetDateKind,
+      preferredScenarioId: pathRecommendation?.scenarioId,
     }),
-    [level, user?.primaryGoal, user?.dailyGoalMinutes, user?.targetDate, user?.targetDateKind, data, scenarios, training, reviewItems, scenarioLevels, skillPractice, reviewRevealed, completedScenarioIds, guided, uiLanguage],
+    [level, user?.primaryGoal, user?.dailyGoalMinutes, user?.targetDate, user?.targetDateKind, data, scenarios, training, reviewItems, scenarioLevels, skillPractice, reviewRevealed, completedScenarioIds, guided, uiLanguage, pathRecommendation?.scenarioId],
   );
 
   const mission = useMemo(() => selectDailyMission(missionInput), [missionInput]);

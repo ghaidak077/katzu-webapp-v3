@@ -1,5 +1,7 @@
 import { normalizeGermanAnswer } from '@/lib/srs/engine';
 import { germanNounPhrase } from '@/lib/utils/germanNoun';
+import { contentTranslation, hasUsableTranslation } from '@/lib/i18n/contentTranslation';
+import type { UiLanguage } from '@/lib/i18n/languages';
 import type { CEFRLevel, StarterPhraseEntity, VocabularyEntity } from '@/types/models';
 
 /**
@@ -96,29 +98,29 @@ export interface DrillPool {
   phrases: StarterPhraseEntity[];
 }
 
-function levelItems(pool: DrillPool, level: CEFRLevel, usedIds: Set<string>): DrillItem[] {
+function levelItems(pool: DrillPool, level: CEFRLevel, usedIds: Set<string>, language: UiLanguage = 'ar'): DrillItem[] {
   const words: DrillItem[] = pool.vocabulary
-    .filter((word) => word.level === level && !!word.german && !!word.translation_ar)
+    .filter((word) => word.level === level && !!word.german && hasUsableTranslation(word, language))
     .filter((word) => !usedIds.has(`vocab:${word.id}`))
     .map((word) => ({
       id: `vocab:${word.id}`,
       kind: 'vocab' as const,
       level,
       german: germanNounPhrase(word.article, word.german),
-      translationAr: word.translation_ar,
+      translationAr: contentTranslation(word, language),
       sourceId: word.id,
       scenarioId: word.topic || undefined,
     }));
 
   const phrases: DrillItem[] = pool.phrases
-    .filter((phrase) => phrase.level === level && !!phrase.german && !!phrase.translation_ar)
+    .filter((phrase) => phrase.level === level && !!phrase.german && hasUsableTranslation(phrase, language))
     .filter((phrase) => !usedIds.has(`phrase:${phrase.id}`))
     .map((phrase) => ({
       id: `phrase:${phrase.id}`,
       kind: 'phrase' as const,
       level,
       german: phrase.german,
-      translationAr: phrase.translation_ar,
+      translationAr: contentTranslation(phrase, language),
       sourceId: phrase.id,
       scenarioId: phrase.scenario_id || undefined,
     }));
@@ -137,6 +139,7 @@ export function buildDrillQueue(
   count: number = DRILL_SIZE,
   rng: () => number = Math.random,
   usedIds: Set<string> = new Set(),
+  language: UiLanguage = 'ar',
 ): DrillItem[] {
   const levels: CEFRLevel[] = [level, 'A1', 'A2', 'B1', 'B2'];
   const seen = new Set<string>(usedIds);
@@ -144,7 +147,7 @@ export function buildDrillQueue(
 
   for (const candidateLevel of levels) {
     if (queue.length >= count) break;
-    const items = levelItems(pool, candidateLevel, seen);
+    const items = levelItems(pool, candidateLevel, seen, language);
     const sentences = shuffle(items.filter((item) => item.kind === 'phrase'), rng);
     const words = shuffle(items.filter((item) => item.kind === 'vocab'), rng);
 

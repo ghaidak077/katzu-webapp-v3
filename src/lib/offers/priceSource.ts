@@ -15,7 +15,7 @@
  * recover on the next mount instead of being blank for the rest of the session.
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { workerClient } from '@/lib/api/workerClient';
 import { WORKER_BASE_URL } from '@/lib/api/workerUrl';
 import { priceLabel } from './pricing';
@@ -163,9 +163,12 @@ export function usePricing(): {
   cell: number | null;
   /** Price for one product, or `null`. */
   priceFor: (product: string) => string | null;
+  /** Asks the server again after a failed load. */
+  retry: () => void;
 } {
   const [pricing, setPricing] = useState<PricingAnswer | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -177,6 +180,12 @@ export function usePricing(): {
     return () => {
       alive = false;
     };
+  }, [attempt]);
+
+  const retry = useCallback(() => {
+    setPricing(null);
+    setLoaded(false);
+    setAttempt((value) => value + 1);
   }, []);
 
   return {
@@ -187,5 +196,6 @@ export function usePricing(): {
     group: pricing?.group ?? null,
     cell: pricing?.cell ?? null,
     priceFor: (product: string) => priceFor(pricing, product),
+    retry,
   };
 }

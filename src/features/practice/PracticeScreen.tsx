@@ -32,6 +32,7 @@ import { arCount } from '@/lib/i18n/arabicCount';
 import { CORRECTION_NOM, PRACTICE_DUE_NOM, PRACTICE_WORD_NOM } from '@/lib/i18n/countForms';
 import { useLanguage } from '@/lib/i18n/LanguageProvider';
 import { grammarTitle } from '@/lib/content/titles';
+import { contentTranslation } from '@/lib/i18n/contentTranslation';
 import type { ArabicCountForms } from '@/lib/i18n/arabicCount';
 import type { UiStringKey } from '@/lib/i18n/strings';
 import { buildWordBankFrom } from '@/lib/utils/wordBank';
@@ -96,7 +97,7 @@ export const PracticeScreen: React.FC<PracticeScreenProps> = ({ onOpenListening,
   const filteredVocab = vocabulary.filter((v) => {
     const matchesSearch =
       v.german.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      v.translation_ar.includes(searchQuery);
+      contentTranslation(v, uiLanguage).toLowerCase().includes(searchQuery.toLowerCase());
     if (selectedCategory === 'SAVED') {
       return matchesSearch && savedWords.some((sw) => sw.wordId === v.id);
     }
@@ -469,7 +470,7 @@ export const PracticeScreen: React.FC<PracticeScreenProps> = ({ onOpenListening,
                     {germanHeadword(v.german)}
                   </GermanText>
                 </div>
-                <div className="text-xs text-text-secondary font-arabic">{v.translation_ar}</div>
+                <div className="text-xs text-text-secondary font-arabic">{contentTranslation(v, uiLanguage)}</div>
               </div>
 
               <div className="flex items-center gap-1.5">
@@ -544,7 +545,7 @@ export const PracticeScreen: React.FC<PracticeScreenProps> = ({ onOpenListening,
                     {t('practice.cardArabicMeaning')}
                   </span>
                   <div className="text-2xl font-bold font-arabic text-text-primary mb-2">
-                    {currentFlashcard.translation_ar}
+                    {contentTranslation(currentFlashcard, uiLanguage)}
                   </div>
                   <GermanText className="text-xs text-text-secondary italic">
                     {currentFlashcard.example_de}
@@ -601,10 +602,12 @@ export const PracticeScreen: React.FC<PracticeScreenProps> = ({ onOpenListening,
           {grammarList.map((g: GrammarEntity) => (
             <div key={g.id} className="p-4 rounded-2xl bg-surface-card border border-border-subtle space-y-1.5">
               <h4 className="text-sm font-bold font-arabic text-primary">{grammarTitle(g, uiLanguage)}</h4>
-              <p className="text-xs text-text-secondary leading-relaxed">{g.explanation_ar}</p>
+              <p className="text-xs text-text-secondary leading-relaxed">
+                {uiLanguage === 'ar' ? g.explanation_ar : g.rule_de}
+              </p>
               <div className="p-2 rounded-xl bg-surface-subtle text-xs">
                 <GermanText className="font-bold text-text-primary block">{g.example_de}</GermanText>
-                <span className="text-text-muted">{g.example_ar}</span>
+                {uiLanguage === 'ar' ? <span className="text-text-muted">{g.example_ar}</span> : null}
               </div>
             </div>
           ))}

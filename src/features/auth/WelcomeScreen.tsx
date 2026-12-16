@@ -3,9 +3,7 @@ import { KatzuMascot } from '@/components/common/KatzuMascot';
 import { GoogleSignInButton } from '@/components/common/GoogleMark';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
-import { db, initializeDatabaseSeed } from '@/lib/db/katzuDb';
-import { logError } from '@/lib/utils/diagnostics';
-import { Sparkles, ArrowLeft } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { LanguageSwitch } from '@/components/common/LanguageSwitch';
 import { useLanguage } from '@/lib/i18n/LanguageProvider';
 
@@ -39,26 +37,6 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onGoToSignIn }) =>
   const { t, uiLanguage } = useLanguage();
   // Arabic has its own face; English and Indonesian must not inherit it.
   const arabic = uiLanguage === 'ar' ? 'font-arabic' : '';
-
-  const handleStart = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      // This screen paints before the first-run seed finishes (it does not need
-      // the database to be read), so the row may not exist yet on a fast tap.
-      // `initializeDatabaseSeed` is idempotent: here it is a no-op once the
-      // shell's own call has finished, and it creates the row otherwise.
-      await initializeDatabaseSeed();
-      await db.users.update('current_user', {
-        displayName: t('welcome.defaultName'),
-        updatedAt: Date.now(),
-      });
-    } catch (err) {
-      // A failed local write must not trap the learner on the front door: the
-      // name is optional, so log it and continue to sign-up with the default.
-      logError('welcome', `Could not save display name: ${err instanceof Error ? err.message : String(err)}`);
-    }
-    onGoToSignIn('signup');
-  };
 
   return (
     <div className="min-h-screen flex flex-col items-center p-6 bg-black text-text-primary max-w-md mx-auto relative overflow-hidden">
@@ -123,20 +101,12 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onGoToSignIn }) =>
         <LanguageSwitch />
       </div>
 
-      <form onSubmit={handleStart} className="w-full mt-6 space-y-3">
-        <Button type="submit" size="lg" className={`w-full ${arabic}`}>
-          {t('welcome.start')}
-          <ArrowLeft className="w-5 h-5 me-2" />
-        </Button>
-
-        <div className="flex items-center gap-3 w-full pt-1 pb-0.5">
-          <div className="h-[1px] bg-border-subtle flex-1" />
-          <span className={`text-micro text-text-muted ${arabic}`}>{t('welcome.quickDivider')}</span>
-          <div className="h-[1px] bg-border-subtle flex-1" />
-        </div>
-
+      {/* One way to create an account: Google. The old «Create an account and
+          start» button opened the same sign-up screen as this one, so the front
+          door offered two buttons that did the same thing. */}
+      <div className="w-full mt-6">
         <GoogleSignInButton onClick={() => onGoToSignIn('signup')} label={t('welcome.continueWithGoogle')} />
-      </form>
+      </div>
 
       {/* Footer Sign-in / Sign-up link & Attribution */}
       <div className="w-full flex flex-col items-center gap-3 mt-6 pb-2">

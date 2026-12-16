@@ -96,6 +96,12 @@ export interface MissionInput {
    */
   targetDate?: number | null;
   targetDateKind?: TargetDateKind | null;
+  /**
+   * The scene the Path recommends next. When supplied, Home names the same
+   * scene as the Path instead of rotating its own pool, so the two screens
+   * never disagree about what comes next.
+   */
+  preferredScenarioId?: string;
   now?: number;
 }
 
@@ -235,6 +241,7 @@ function selectMissionAction(input: MissionInput, language: UiLanguage = 'ar'): 
     weakestSkill = null,
     completedScenarioIds = [],
     dailyMinutes,
+    preferredScenarioId,
     now = Date.now(),
   } = input || ({} as MissionInput);
 
@@ -323,6 +330,29 @@ function selectMissionAction(input: MissionInput, language: UiLanguage = 'ar'): 
         subtitleAr: 'هذه بداية القصة — أول موقف تخوضه بعد وصولك.',
         ctaAr: 'ابدأ من لحظة الوصول',
         estimatedMinutes: minutesForPlan(dailyMinutes, 0),
+      };
+    }
+  }
+
+  // 4b. The Path's recommendation, when the caller supplies one: both screens
+  //     then name the same next scene.
+  if (preferredScenarioId) {
+    const preferred = safeScenarios.find(
+      (scenario) => scenario.id === preferredScenarioId && hasContent(scenario.id, scenarioLevels),
+    );
+    if (preferred) {
+      const minutes = minutesForPlan(dailyMinutes, 0);
+      return {
+        kind: 'daily',
+        scenarioId: preferred.id,
+        titleDe: preferred.title_de,
+        titleAr: scenarioTitle(preferred, language),
+        subtitleAr:
+          minutes <= 5
+            ? 'مهمة اليوم القصيرة — خمس دقائق تكفي للحفاظ على العادة.'
+            : 'مهمة اليوم مختارة من مستواك وهدفك.',
+        ctaAr: `ابدأ مهمة اليوم (${minutes} د)`,
+        estimatedMinutes: minutes,
       };
     }
   }

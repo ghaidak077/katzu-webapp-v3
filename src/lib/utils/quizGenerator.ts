@@ -1,4 +1,6 @@
 import type { StarterPhraseEntity, VocabularyEntity } from '@/types/models';
+import type { UiLanguage } from '../i18n/languages.ts';
+import { contentTranslation, hasUsableTranslation } from '../i18n/contentTranslation.ts';
 import { germanNounPhrase } from './germanNoun.ts';
 import { hashString, seededRng } from './seededRng.ts';
 
@@ -119,59 +121,64 @@ export function generateQuizQuestions(
   vocabulary: VocabularyEntity[],
   phrases: StarterPhraseEntity[],
   rng: () => number = Math.random,
-  maxQuestions = 4
+  maxQuestions = 4,
+  language: UiLanguage = 'ar'
 ): QuizQuestion[] {
   const questions: QuizQuestion[] = [];
+  const meaning = (row: VocabularyEntity | StarterPhraseEntity) => contentTranslation(row, language);
 
-  // 1) Vocabulary word → meaning
+  // 1) Vocabulary word → meaning in the language the learner reads
   const vocabPool = shuffle(
-    vocabulary.filter((v) => v.german && isUsableTranslationAr(v.translation_ar)),
+    vocabulary.filter((v) => v.german && hasUsableTranslation(v, language)),
     rng
   );
   for (const target of vocabPool) {
     if (questions.length >= maxQuestions) break;
+    const correctMeaning = meaning(target);
     const distractors = pickDistractors(
       shuffle(
-        vocabulary.filter((v) => v.id !== target.id && isUsableTranslationAr(v.translation_ar)),
+        vocabulary.filter((v) => v.id !== target.id && hasUsableTranslation(v, language)),
         rng
-      ).map((v) => v.translation_ar),
-      target.translation_ar,
+      ).map(meaning),
+      correctMeaning,
       MIN_OPTIONS - 1
     );
     if (distractors.length < MIN_OPTIONS - 1) continue; // not enough real options
-    const options = shuffle([target.translation_ar, ...distractors], rng);
+    const options = shuffle([correctMeaning, ...distractors], rng);
     const word = germanNounPhrase(target.article, target.german);
+    const example = language === 'ar' ? target.example_ar || '' : '';
     questions.push({
       kind: 'vocab',
       sourceKind: 'vocab',
       sourceId: target.id,
       germanPrompt: word,
       exampleSentence: target.example_de || undefined,
-      exampleTranslationAr: target.example_ar || undefined,
+      exampleTranslationAr: example || undefined,
       sourceLevel: target.level,
       options,
-      correctIndex: options.indexOf(target.translation_ar),
-      explanation: `${word} = ${target.translation_ar}${target.example_ar ? ` — ${target.example_ar}` : ''}`,
+      correctIndex: options.indexOf(correctMeaning),
+      explanation: `${word} = ${correctMeaning}${example ? ` — ${example}` : ''}`,
     });
   }
 
   // 2) Starter phrase → meaning (only if vocab questions are still short)
   const phrasePool = shuffle(
-    phrases.filter((p) => p.german && isUsableTranslationAr(p.translation_ar)),
+    phrases.filter((p) => p.german && hasUsableTranslation(p, language)),
     rng
   );
   for (const p of phrasePool) {
     if (questions.length >= maxQuestions) break;
+    const correctMeaning = meaning(p);
     const distractors = pickDistractors(
       shuffle(
-        phrases.filter((q) => q.id !== p.id && isUsableTranslationAr(q.translation_ar)),
+        phrases.filter((q) => q.id !== p.id && hasUsableTranslation(q, language)),
         rng
-      ).map((q) => q.translation_ar),
-      p.translation_ar,
+      ).map(meaning),
+      correctMeaning,
       MIN_OPTIONS - 1
     );
     if (distractors.length < MIN_OPTIONS - 1) continue;
-    const options = shuffle([p.translation_ar, ...distractors], rng);
+    const options = shuffle([correctMeaning, ...distractors], rng);
     questions.push({
       kind: 'phrase',
       sourceKind: 'phrase',
@@ -179,8 +186,8 @@ export function generateQuizQuestions(
       germanPrompt: p.german,
       sourceLevel: p.level,
       options,
-      correctIndex: options.indexOf(p.translation_ar),
-      explanation: `${p.german} = ${p.translation_ar}`,
+      correctIndex: options.indexOf(correctMeaning),
+      explanation: `${p.german} = ${correctMeaning}`,
     });
   }
 

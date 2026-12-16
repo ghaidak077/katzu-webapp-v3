@@ -71,11 +71,11 @@ export const PlacementScreen: React.FC<PlacementScreenProps> = ({ onDone }) => {
   /** Draws the next question for the level the staircase is currently resting at. */
   const drawItem = (fromState: PlacementState): PlacementItem | null => {
     const pool = { vocabulary, phrases };
-    const level = nearestLevelWithItems(pool, fromState.level);
+    const level = nearestLevelWithItems(pool, fromState.level, uiLanguage);
     if (!level) return null;
 
     const isListening = shouldUseListening(fromState.responses.length, speechIsAvailable());
-    const next = buildPlacementItem(pool, level, usedIds.current, Math.random, isListening);
+    const next = buildPlacementItem(pool, level, usedIds.current, Math.random, isListening, uiLanguage);
     if (!next) {
       // Nothing left at this level: step to the closest level that still has content.
       const fallbackLevel = nearestLevelWithItems(
@@ -83,7 +83,7 @@ export const PlacementScreen: React.FC<PlacementScreenProps> = ({ onDone }) => {
         fromState.level,
       );
       if (!fallbackLevel || fallbackLevel === level) return null;
-      return buildPlacementItem(pool, fallbackLevel, usedIds.current, Math.random, false);
+      return buildPlacementItem(pool, fallbackLevel, usedIds.current, Math.random, false, uiLanguage);
     }
     return next;
   };
@@ -212,13 +212,13 @@ export const PlacementScreen: React.FC<PlacementScreenProps> = ({ onDone }) => {
         <button
           disabled={saving}
           onClick={() => finishWith('A0', 'chosen')}
-          className="mt-3 w-full text-center text-xs font-arabic text-text-muted pointer-hover:text-text-primary transition-colors py-2"
+          className="mt-3 inline-flex min-h-touch w-full items-center justify-center text-center text-xs font-arabic text-text-muted pointer-hover:text-text-primary transition-colors"
         >
           {t('placement.knowNothing')}
         </button>
         <button
           onClick={() => setPhase('manual')}
-          className="mt-3 w-full text-center text-xs font-arabic text-text-muted pointer-hover:text-text-primary transition-colors py-2"
+          className="mt-3 inline-flex min-h-touch w-full items-center justify-center text-center text-xs font-arabic text-text-muted pointer-hover:text-text-primary transition-colors"
         >
           {t('placement.chooseMyself')}
         </button>
@@ -250,7 +250,7 @@ export const PlacementScreen: React.FC<PlacementScreenProps> = ({ onDone }) => {
         </div>
         <button
           onClick={() => setPhase('intro')}
-          className="mt-4 w-full text-center text-xs font-arabic text-text-muted pointer-hover:text-text-primary transition-colors py-2"
+          className="mt-4 inline-flex min-h-touch w-full items-center justify-center text-center text-xs font-arabic text-text-muted pointer-hover:text-text-primary transition-colors"
         >
           {t('placement.backToTest')}
         </button>
@@ -273,7 +273,7 @@ export const PlacementScreen: React.FC<PlacementScreenProps> = ({ onDone }) => {
         </Button>
         <button
           onClick={onDone}
-          className="mt-3 w-full text-center text-xs font-arabic text-text-muted pointer-hover:text-text-primary transition-colors py-2"
+          className="mt-3 inline-flex min-h-touch w-full items-center justify-center text-center text-xs font-arabic text-text-muted pointer-hover:text-text-primary transition-colors"
         >
           {t('placement.skipNow')}
         </button>
@@ -305,7 +305,7 @@ export const PlacementScreen: React.FC<PlacementScreenProps> = ({ onDone }) => {
         </Card>
         <button
           onClick={() => setPhase('manual')}
-          className="mt-3 w-full text-center text-xs font-arabic text-text-muted pointer-hover:text-text-primary transition-colors py-2"
+          className="mt-3 inline-flex min-h-touch w-full items-center justify-center text-center text-xs font-arabic text-text-muted pointer-hover:text-text-primary transition-colors"
         >
           {t('placement.notMyLevel')}
         </button>

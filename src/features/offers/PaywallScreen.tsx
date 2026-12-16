@@ -59,7 +59,7 @@ export const PaywallScreen: React.FC = () => {
 
   // The same one-call source the modal, the landing page and the redemption
   // screen read, so four surfaces cannot quote four different amounts.
-  const { pricing, loaded, group, priceFor } = usePricing();
+  const { pricing, loaded, group, priceFor, retry } = usePricing();
 
   const instructions = useMemo(() => paymentInstructionsFor(group, uiLanguage), [group, uiLanguage]);
   // The one manual route the server says is open. `null` when it is switched
@@ -132,7 +132,10 @@ export const PaywallScreen: React.FC = () => {
             <p className="kz-ar-caption text-kz-inkDim">
               {t('paywall.pricesFailed')}
             </p>
-            <div className="mt-3">
+            <div className="mt-3 flex flex-col gap-2">
+              <PrimaryAction onClick={retry}>
+                <span>{t('paywall.retry')}</span>
+              </PrimaryAction>
               <GlassButton onClick={() => navigate('/mock')}>
                 <span>{t('paywall.tryMock')}</span>
               </GlassButton>

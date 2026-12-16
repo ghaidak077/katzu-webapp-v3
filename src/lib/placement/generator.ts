@@ -1,5 +1,7 @@
-import { isUsableTranslationAr, optionsCollide } from '@/lib/utils/quizGenerator';
+import { optionsCollide } from '@/lib/utils/quizGenerator';
 import { germanNounPhrase } from '@/lib/utils/germanNoun';
+import { contentTranslation, hasUsableTranslation } from '@/lib/i18n/contentTranslation';
+import type { UiLanguage } from '@/lib/i18n/languages';
 import type { CEFRLevel, StarterPhraseEntity, VocabularyEntity } from '@/types/models';
 import { CEFR_LADDER, type PlacementKind } from './engine';
 
@@ -39,33 +41,33 @@ export interface PlacementItem {
   explanationAr: string;
 }
 
-function usableVocabulary(pool: PlacementPool, level: CEFRLevel): VocabularyEntity[] {
+function usableVocabulary(pool: PlacementPool, level: CEFRLevel, language: UiLanguage = 'ar'): VocabularyEntity[] {
   return pool.vocabulary.filter(
-    (word) => word.level === level && !!word.german && isUsableTranslationAr(word.translation_ar),
+    (word) => word.level === level && !!word.german && hasUsableTranslation(word, language),
   );
 }
 
-function usablePhrases(pool: PlacementPool, level: CEFRLevel): StarterPhraseEntity[] {
+function usablePhrases(pool: PlacementPool, level: CEFRLevel, language: UiLanguage = 'ar'): StarterPhraseEntity[] {
   return pool.phrases.filter(
-    (phrase) => phrase.level === level && !!phrase.german && isUsableTranslationAr(phrase.translation_ar),
+    (phrase) => phrase.level === level && !!phrase.german && hasUsableTranslation(phrase, language),
   );
 }
 
-export function levelHasItems(pool: PlacementPool, level: CEFRLevel): boolean {
-  return usableVocabulary(pool, level).length + usablePhrases(pool, level).length > 0;
+export function levelHasItems(pool: PlacementPool, level: CEFRLevel, language: UiLanguage = 'ar'): boolean {
+  return usableVocabulary(pool, level, language).length + usablePhrases(pool, level, language).length > 0;
 }
 
 /**
  * A level with no content must never end the check: step outwards to the closest
  * level that does have items so the staircase can keep moving.
  */
-export function nearestLevelWithItems(pool: PlacementPool, level: CEFRLevel): CEFRLevel | null {
+export function nearestLevelWithItems(pool: PlacementPool, level: CEFRLevel, language: UiLanguage = 'ar'): CEFRLevel | null {
   const start = Math.max(0, CEFR_LADDER.indexOf(level));
   for (let offset = 0; offset < CEFR_LADDER.length; offset += 1) {
     const below = start - offset;
     const above = start + offset;
-    if (below >= 0 && offset > 0 && levelHasItems(pool, CEFR_LADDER[below])) return CEFR_LADDER[below];
-    if (above < CEFR_LADDER.length && levelHasItems(pool, CEFR_LADDER[above])) return CEFR_LADDER[above];
+    if (below >= 0 && offset > 0 && levelHasItems(pool, CEFR_LADDER[below], language)) return CEFR_LADDER[below];
+    if (above < CEFR_LADDER.length && levelHasItems(pool, CEFR_LADDER[above], language)) return CEFR_LADDER[above];
   }
   return null;
 }
@@ -99,17 +101,19 @@ export function buildPlacementItem(
   usedIds: Set<string>,
   rng: () => number = Math.random,
   isListening = false,
+  language: UiLanguage = 'ar',
 ): PlacementItem | null {
-  const vocabulary = usableVocabulary(pool, level).filter((word) => !usedIds.has(`vocab:${word.id}`));
-  const phrases = usablePhrases(pool, level).filter((phrase) => !usedIds.has(`phrase:${phrase.id}`));
+  const vocabulary = usableVocabulary(pool, level, language).filter((word) => !usedIds.has(`vocab:${word.id}`));
+  const phrases = usablePhrases(pool, level, language).filter((phrase) => !usedIds.has(`phrase:${phrase.id}`));
+  const meaning = (row: VocabularyEntity | StarterPhraseEntity) => contentTranslation(row, language);
 
   const sameLevelOptions = [
-    ...usableVocabulary(pool, level).map((word) => word.translation_ar),
-    ...usablePhrases(pool, level).map((phrase) => phrase.translation_ar),
+    ...usableVocabulary(pool, level, language).map(meaning),
+    ...usablePhrases(pool, level, language).map(meaning),
   ];
   const otherLevelOptions = CEFR_LADDER.filter((other) => other !== level).flatMap((other) => [
-    ...usableVocabulary(pool, other).map((word) => word.translation_ar),
-    ...usablePhrases(pool, other).map((phrase) => phrase.translation_ar),
+    ...usableVocabulary(pool, other, language).map(meaning),
+    ...usablePhrases(pool, other, language).map(meaning),
   ]);
 
   // Prefer vocabulary, then sentences: a word isolates the vocabulary check.
@@ -118,14 +122,14 @@ export function buildPlacementItem(
       kind: 'vocab' as const,
       sourceId: word.id,
       german: germanNounPhrase(word.article, word.german),
-      correctAr: word.translation_ar,
-      exampleAr: word.example_ar || undefined,
+      correctAr: meaning(word),
+      exampleAr: language === 'ar' ? word.example_ar || undefined : undefined,
     })),
     ...phrases.map((phrase) => ({
       kind: 'phrase' as const,
       sourceId: phrase.id,
       german: phrase.german,
-      correctAr: phrase.translation_ar,
+      correctAr: meaning(phrase),
     })),
   ];
   if (!candidates.length) return null;

@@ -72,9 +72,10 @@ describe('daily task store', () => {
     const snapshot = await readDailyTasks(TODAY);
     expect(snapshot.statuses.find((s) => s.kind === 'scenario')?.done).toBe(true);
     expect(snapshot.statuses.find((s) => s.kind === 'grammar')?.done).toBe(true);
-    expect(snapshot.statuses.find((s) => s.kind === 'review')?.done).toBe(false);
-    expect(snapshot.doneCount).toBe(2);
-    expect(snapshot.allDone).toBe(false);
+    // Nothing is due, so the review task is already satisfied today.
+    expect(snapshot.statuses.find((s) => s.kind === 'review')?.done).toBe(true);
+    expect(snapshot.doneCount).toBe(3);
+    expect(snapshot.allDone).toBe(true);
     expect(await db.daily_tasks.get(dayKey(new Date(TODAY)))).toMatchObject({ scenario: true, grammar: true });
   });
 

@@ -7,6 +7,7 @@ import { germanNounPhrase } from '@/lib/utils/germanNoun';
 import type { UiLanguage } from '@/lib/i18n/languages';
 import { translate } from '@/lib/i18n/strings';
 import { grammarTitle } from '@/lib/content/titles';
+import { contentTranslation, hasUsableTranslation } from '@/lib/i18n/contentTranslation';
 
 /**
  * Guided Practice: the short preparation before the real conversation.
@@ -73,26 +74,27 @@ function levelRank(level: CEFRLevel): number {
   return index === -1 ? LEVEL_ORDER.length : index;
 }
 
-function cardFromPhrase(phrase: StarterPhraseEntity): PracticeCard {
+function cardFromPhrase(phrase: StarterPhraseEntity, language: UiLanguage): PracticeCard {
   return {
     id: `phrase_${phrase.id}`,
     de: phrase.german.trim(),
-    ar: phrase.translation_ar.trim(),
+    ar: contentTranslation(phrase, language),
     level: phrase.level,
   };
 }
 
-function cardFromVocabulary(word: VocabularyEntity): PracticeCard {
+function cardFromVocabulary(word: VocabularyEntity, language: UiLanguage): PracticeCard {
   const phrase = germanNounPhrase(word.article, word.german);
   const example = (word.example_de || '').trim();
+  const meaning = contentTranslation(word, language);
   // A word card teaches a usable sentence where one exists: "der Termin" alone is
   // memorisation, "Ich habe morgen einen Termin." is something to say out loud.
   return {
     id: `vocab_${word.id}`,
     de: example || phrase,
-    ar: example ? word.example_ar.trim() : word.translation_ar.trim(),
+    ar: language === 'ar' && example ? word.example_ar.trim() : meaning,
     level: word.level,
-    noteAr: example ? `${phrase} — ${word.translation_ar}`.trim() : undefined,
+    noteAr: example ? `${phrase} — ${meaning}`.trim() : undefined,
   };
 }
 
@@ -168,14 +170,15 @@ export function selectGrammarRule(
   const dayIndex = dayIndexFor(new Date(options.now ?? Date.now()));
   const rule = rotationPool[((dayIndex % rotationPool.length) + rotationPool.length) % rotationPool.length];
 
+  const language = options.language ?? 'ar';
   return {
     id: rule.id,
-    titleAr: grammarTitle(rule, options.language ?? 'ar'),
-    ruleAr: rule.rule_ar.trim(),
+    titleAr: grammarTitle(rule, language),
+    ruleAr: language === 'ar' ? rule.rule_ar.trim() : (rule.rule_de || '').trim(),
     ruleDe: (rule.rule_de || '').trim(),
-    explanationAr: (rule.explanation_ar || '').trim(),
+    explanationAr: language === 'ar' ? (rule.explanation_ar || '').trim() : '',
     exampleDe: rule.example_de.trim(),
-    exampleAr: (rule.example_ar || '').trim(),
+    exampleAr: language === 'ar' ? (rule.example_ar || '').trim() : '',
     level: rule.level,
   };
 }
@@ -199,6 +202,7 @@ export function buildGuidedPractice(input: {
   language?: UiLanguage;
 }): GuidedPractice {
   const { phrases = [], vocabulary = [], level } = input;
+  const language = input.language ?? 'ar';
   const learnerRank = levelRank(level);
 
   // D5: the rehearsal deck draws vocabulary from the learner's level ±1, with
@@ -207,7 +211,7 @@ export function buildGuidedPractice(input: {
   const levelWindowedVocabulary = vocabularyWithinLevelRadius(vocabulary, level);
 
   const usablePhrases = [...phrases]
-    .filter((phrase) => phrase?.german?.trim() && phrase?.translation_ar?.trim())
+    .filter((phrase) => phrase?.german?.trim() && hasUsableTranslation(phrase, language))
     .sort(
       (a, b) =>
         Math.abs(levelRank(a.level) - learnerRank) - Math.abs(levelRank(b.level) - learnerRank) ||
@@ -215,15 +219,15 @@ export function buildGuidedPractice(input: {
     );
 
   const usableVocabulary = [...levelWindowedVocabulary]
-    .filter((word) => word?.german?.trim() && (word.translation_ar?.trim() || word.example_ar?.trim()))
+    .filter((word) => word?.german?.trim() && hasUsableTranslation(word, language))
     .sort((a, b) => levelRank(a.level) - levelRank(b.level));
   const vocabularyContext = [...new Set(usableVocabulary
     .map((word) => word.german.trim().slice(0, MAX_VOCABULARY_CONTEXT_TEXT)))]
     .slice(0, MAX_VOCABULARY_CONTEXT);
 
   const pool: PracticeCard[] = [
-    ...usablePhrases.map(cardFromPhrase),
-    ...usableVocabulary.map(cardFromVocabulary),
+    ...usablePhrases.map((phrase) => cardFromPhrase(phrase, language)),
+    ...usableVocabulary.map((word) => cardFromVocabulary(word, language)),
   ];
 
   const seen = new Set<string>();
