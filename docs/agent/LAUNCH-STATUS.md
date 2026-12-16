@@ -213,3 +213,18 @@ App redeploy, 2026-12-14: Pages `katzu-webapp-v3` deployment **`062d9fff`**, bun
 paywall chunk `assets/PaywallScreen-CCQm0Yte.js` (carries `/payment/claim` and `/payment/claims`). Worker
 `d4c7aca5` and site `35eb23b7` are unchanged. The card now uses the shared Button, keeps the price
 left-to-right (`$49.99`), and sizes the QR with a style rather than an arbitrary class.
+
+### Launch-audit deploy — 2026-12-16, owner approved
+
+`5f8ec39` (36 files: UI-language content, daily review on an empty queue, one daily mission on Home and
+Path, simpler welcome screen, paywall retry, 44 px chips). Worker untouched. Gate
+`npm run verify -- --ci --e2e` → **VERIFY OK — 16/16 steps passed in 1730.6 s**.
+
+| Asset | Recorded id | Rollback |
+| --- | --- | --- |
+| App (Pages `katzu-webapp-v3`) | deployment **`f8b494aa-d749-40d8-9339-739b826b6a7a`**, source `5f8ec39`, entry `assets/index-ClXodHyh.js` | `29bee263-0b55-45ec-9b07-7ed6d9c71026` (source `5970020`) |
+| Worker `katzu-test` | unchanged `93aa9b0f-8e47-4e6d-be67-52ce0301b3fb` | — |
+
+Verified live: `https://katzuai.com/` 200 serving `assets/index-ClXodHyh.js` (the same bundle as the new
+deployment); production smoke **2 passed / 2 skipped / 0 failed**. Not verified: no visual review of the
+changed screens; the production D1 content load still needs `CONTENT-LOAD-AUTHORIZED:`.

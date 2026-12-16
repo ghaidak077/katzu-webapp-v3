@@ -1,9 +1,11 @@
 # PROJECT-BRIEF — Katzu snapshot for the owner's advisor
 
-**Latest (2026-11-23, languages — deployed).** UI language (`ar`/`en`/`id`) is now independent of course
-language (`de` shipped; `nl` defined and gated — no Dutch content). Picker on `/welcome` and Profile; device
-copy in `localStorage`, mirrored to `users.*Language`. Live: Indonesian gives `lang=id dir=ltr`. Worker
-`54a61d9a-…`, Pages `4333c029-…`. Screens are Phase 1b, Dutch Phase 2 —
+**Latest (2026-12-16, launch-audit fixes — deployed).** Language-aware content, daily review, mission,
+welcome, paywall retry. Gate 16/16 on `5f8ec39`; `https://katzuai.com` 200; Pages `f8b494aa-…`.
+
+**Latest (2026-11-23, languages — deployed).** UI language (`ar`/`en`/`id`) is independent of course
+language (`de` shipped; `nl` gated). Picker on `/welcome` and Profile; device copy in `localStorage`,
+mirrored to `users.*Language`. Worker `54a61d9a-…`, Pages `4333c029-…`.
 `docs/plans/010-multilanguage-master-plan.md`.
 
 **Latest (2026-11-03, crawl graph joined — local only, not deployed).** The app (`katzuai.com`) and the
