@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { UiLanguage } from '@/lib/i18n/languages';
 
 /**
  * The shareable mock-exam image (V24 Phase 5) — pure canvas, no dependency.
@@ -15,10 +16,33 @@ export interface ExamShareData {
   scenarioTitle: string;
   sentencesSpoken: number;
   independentSentences: number;
+  /** UI language for the labels painted on the image. */
+  language?: UiLanguage;
 }
 
-/** The notice every share image carries, in Arabic, painted by the canvas. */
+/** The notice every share image carries, painted by the canvas. */
 export const SHARE_NOTICE_AR = 'محاكاة — ليست الامتحان الرسمي';
+
+const SHARE_COPY: Record<UiLanguage, { notice: string; completed: (title: string) => string; sentences: string; noHint: string }> = {
+  ar: {
+    notice: SHARE_NOTICE_AR,
+    completed: (title) => `أكمل محاكاة «${title}»`,
+    sentences: 'جملة أُنتجت',
+    noHint: 'بلا تلميح',
+  },
+  en: {
+    notice: 'Simulation — not the official exam',
+    completed: (title) => `Completed the simulation “${title}”`,
+    sentences: 'sentences produced',
+    noHint: 'without a hint',
+  },
+  id: {
+    notice: 'Simulasi — bukan ujian resmi',
+    completed: (title) => `Menyelesaikan simulasi “${title}”`,
+    sentences: 'kalimat dibuat',
+    noHint: 'tanpa petunjuk',
+  },
+};
 
 /**
  * Canvas paint, read from the live design tokens.
@@ -83,6 +107,7 @@ export function examShareImage(
   const H = (canvas.height = 1080);
 
   const c = palette();
+  const copy = SHARE_COPY[data.language ?? 'ar'] ?? SHARE_COPY.ar;
 
   // Background: the app's dark glass look, painted from the live tokens.
   const gradient = ctx.createLinearGradient(0, 0, W, H);
@@ -121,7 +146,7 @@ export function examShareImage(
 
   ctx.font = '48px system-ui, sans-serif';
   ctx.fillStyle = c.inkDim;
-  ctx.fillText(`أكمل محاكاة «${data.scenarioTitle}»`, W / 2, 650);
+  ctx.fillText(copy.completed(data.scenarioTitle), W / 2, 650);
 
   // Numbers the session computed — nothing else.
   ctx.font = 'bold 96px system-ui, sans-serif';
@@ -132,19 +157,19 @@ export function examShareImage(
 
   ctx.font = '34px system-ui, sans-serif';
   ctx.fillStyle = c.inkDim;
-  ctx.fillText('جملة أُنتجت', W / 2 - 160, 870);
-  ctx.fillText('بلا تلميح', W / 2 + 160, 870);
+  ctx.fillText(copy.sentences, W / 2 - 160, 870);
+  ctx.fillText(copy.noHint, W / 2 + 160, 870);
 
   // The notice, on the image itself.
   ctx.font = 'bold 36px system-ui, sans-serif';
   ctx.fillStyle = c.accent;
-  ctx.fillText(SHARE_NOTICE_AR, W / 2, 990);
+  ctx.fillText(copy.notice, W / 2, 990);
 }
 
 /** React wrapper: paints an offscreen canvas and exposes a PNG blob URL. */
 export function useExamShareImage(data: ExamShareData): string | null {
   const [url, setUrl] = useState<string | null>(null);
-  const key = `${data.firstName}|${data.scenarioTitle}|${data.sentencesSpoken}|${data.independentSentences}`;
+  const key = `${data.firstName}|${data.scenarioTitle}|${data.sentencesSpoken}|${data.independentSentences}|${data.language ?? 'ar'}`;
 
   useEffect(() => {
     let revoked: string | null = null;

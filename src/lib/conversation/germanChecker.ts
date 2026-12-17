@@ -27,6 +27,7 @@
 import { KNOWN_WORDS, MASS_NOUNS, NOUNS, PROPER_NOUNS } from './germanLexicon.generated';
 import type { LexiconNoun } from './germanLexicon.generated';
 import type { CEFRLevel } from '@/types/models';
+import type { UiLanguage } from '@/lib/i18n/languages';
 
 export type CorrectionCategory = 'meaning' | 'grammar' | 'spelling' | 'capitalisation';
 
@@ -703,7 +704,13 @@ export function mergeAiCorrection(
 }
 
 /** The neutral line shown under a correction. «أحسنت» belongs only to a correct sentence. */
-export function correctionNoteAr(errorCount: number): string {
+export function correctionNoteAr(errorCount: number, language: UiLanguage = 'ar'): string {
   if (errorCount <= 0) return '';
+  if (language === 'en') {
+    return errorCount === 1 ? 'Close! One correction left.' : `Close! ${errorCount} corrections left.`;
+  }
+  if (language === 'id') {
+    return errorCount === 1 ? 'Hampir! Tinggal satu koreksi.' : `Hampir! Tinggal ${errorCount} koreksi.`;
+  }
   return errorCount === 1 ? 'قريب! بقي تصحيح واحد.' : `قريب! بقيت ${errorCount} تصحيحات.`;
 }

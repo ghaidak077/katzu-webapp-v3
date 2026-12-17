@@ -315,6 +315,7 @@ export function useLiveConversation({
    * see the hook for why the browser's own speech recogniser is gone.
    */
   const voice = useVoiceCapture({
+    language: uiLanguage,
     onTranscript: (text) => {
       // A turn in flight already carries the learner's sentence; a late
       // transcription must not overwrite the box they are watching.
@@ -426,7 +427,7 @@ export function useLiveConversation({
       // denied tap must not read differently in the conversation and in practice.
       dispatch({
         type: failure === 'denied' ? 'mic_denied' : 'speech_failed',
-        messageAr: voiceStartFailureMessageAr(failure),
+        messageAr: voiceStartFailureMessageAr(failure, uiLanguage),
       });
       return;
     }
@@ -950,7 +951,7 @@ export function useLiveConversation({
         correctedGerman: chip?.corrected,
         correctedSentence: chip?.corrected,
         explanationAr: chip?.reasonAr || undefined,
-        positiveNoteAr: hasCorrection ? correctionNoteAr(localErrors.length || 1) : t('conv.wellDone'),
+        positiveNoteAr: hasCorrection ? correctionNoteAr(localErrors.length || 1, uiLanguage) : t('conv.wellDone'),
         // Kept for the report and the mistake bank only — never rendered as a
         // second card: the corrector is the honest, repeatable measure.
         ...(localErrors.length > 0

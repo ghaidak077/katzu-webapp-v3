@@ -179,7 +179,23 @@ function shuffle<T>(items: T[], rng: () => number): T[] {
 }
 
 /** What a run's result means, in the learner's own terms. */
-export function describeDrillResult(correct: number, total: number): string {
+export function describeDrillResult(correct: number, total: number, language: UiLanguage = 'ar'): string {
+  if (language === 'en') {
+    if (total === 0) return 'We could not start the drill — there is no content yet.';
+    const ratio = correct / total;
+    if (ratio === 1) return 'You heard every sentence clearly. Your ear follows German well.';
+    if (ratio >= 0.7) return 'You heard most sentences. What you missed was small words — that is normal at the start.';
+    if (ratio >= 0.4) return 'You caught part of each sentence. We will play these sentences again until they are clear.';
+    return 'German listening is fast at first. We added these sentences to your review — you will improve quickly.';
+  }
+  if (language === 'id') {
+    if (total === 0) return 'Latihan tidak bisa dimulai — belum ada konten.';
+    const ratio = correct / total;
+    if (ratio === 1) return 'Kamu mendengar setiap kalimat dengan jelas. Telingamu sudah mengikuti bahasa Jerman dengan baik.';
+    if (ratio >= 0.7) return 'Kamu mendengar sebagian besar kalimat. Yang terlewat adalah kata-kata kecil — itu wajar di awal.';
+    if (ratio >= 0.4) return 'Kamu menangkap sebagian dari setiap kalimat. Kalimat ini akan kami ulang sampai jelas.';
+    return 'Menyimak bahasa Jerman terasa cepat di awal. Kalimat ini kami tambahkan ke ulanganmu — kamu akan cepat membaik.';
+  }
   if (total === 0) return 'لم نتمكن من تشغيل التدريب — لا يوجد محتوى بعد.';
   const ratio = correct / total;
   if (ratio === 1) return 'سمعت كل جملة بدقة. أذنك تتبع الألمانية جيداً.';

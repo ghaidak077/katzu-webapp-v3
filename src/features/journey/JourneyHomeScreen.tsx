@@ -195,7 +195,7 @@ export const JourneyHomeScreen: React.FC<JourneyHomeScreenProps> = ({
       independentSentences: session.independentSentences,
     }));
   }, [data, scenarios]);
-  const weeklyRecap = useMemo(() => buildWeeklyRecap(weeklySessions), [weeklySessions]);
+  const weeklyRecap = useMemo(() => buildWeeklyRecap(weeklySessions, Date.now(), uiLanguage), [weeklySessions, uiLanguage]);
   const capability = useMemo(
     () =>
       buildCapabilityModel({
@@ -213,7 +213,7 @@ export const JourneyHomeScreen: React.FC<JourneyHomeScreenProps> = ({
   // B3: computed from the stored date, not from a response — the notice has to
   // survive an offline open, which is exactly when a learner is most likely to
   // be sitting with the app and no way to renew yet.
-  const expiryNotice = expiryNoticeAr(user?.subscriptionExpiresAt, isPro);
+  const expiryNotice = expiryNoticeAr(user?.subscriptionExpiresAt, isPro, Date.now(), uiLanguage);
 
   /**
    * The level today's episode runs at — not always the learner's own.

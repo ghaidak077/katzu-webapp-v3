@@ -1,5 +1,6 @@
 import { arCount } from '@/lib/i18n/arabicCount';
 import { MINUTE_NOM, SENTENCE_NOM } from '@/lib/i18n/countForms';
+import type { UiLanguage } from '@/lib/i18n/languages';
 
 /**
  * The weekly recap (A4) — the one place the app looks backwards on purpose.
@@ -46,7 +47,11 @@ export interface WeeklyRecap {
   headlineAr: string;
 }
 
-export function buildWeeklyRecap(sessions: WeeklySessionInput[] | undefined | null, now = Date.now()): WeeklyRecap {
+export function buildWeeklyRecap(
+  sessions: WeeklySessionInput[] | undefined | null,
+  now = Date.now(),
+  language: UiLanguage = 'ar',
+): WeeklyRecap {
   const since = now - WEEK_MS;
   const recent = (sessions ?? []).filter((session) => Number(session?.timestamp) >= since);
 
@@ -68,7 +73,7 @@ export function buildWeeklyRecap(sessions: WeeklySessionInput[] | undefined | nu
     independentSentences,
     activeDays,
     topScenarioTitle: topScenarioTitle(recent),
-    headlineAr: recapLine(recent.length, minutes, independentSentences, activeDays),
+    headlineAr: recapLine(recent.length, minutes, independentSentences, activeDays, language),
   };
 }
 
@@ -95,7 +100,29 @@ function topScenarioTitle(recent: WeeklySessionInput[]): string | null {
   return ranked[0]?.[0] ?? null;
 }
 
-function recapLine(episodes: number, minutes: number, independentSentences: number, activeDays: number): string {
+function recapLine(
+  episodes: number,
+  minutes: number,
+  independentSentences: number,
+  activeDays: number,
+  language: UiLanguage = 'ar',
+): string {
+  if (language === 'en') {
+    if (episodes === 0) return 'No session in the last seven days — one scene today restarts the week.';
+    const parts = [`${episodes} ${episodes === 1 ? 'session' : 'sessions'} in the last seven days`];
+    if (minutes > 0) parts.push(`${minutes} ${minutes === 1 ? 'minute' : 'minutes'} of German speaking`);
+    if (independentSentences > 0) parts.push(`${independentSentences} ${independentSentences === 1 ? 'sentence' : 'sentences'} without hints`);
+    parts.push(activeDays === 1 ? 'on one day' : `on ${activeDays} days`);
+    return `${parts.join(', ')}.`;
+  }
+  if (language === 'id') {
+    if (episodes === 0) return 'Belum ada sesi dalam tujuh hari terakhir — satu adegan hari ini memulai ulang mingguanmu.';
+    const parts = [`${episodes} sesi dalam tujuh hari terakhir`];
+    if (minutes > 0) parts.push(`${minutes} menit berbicara bahasa Jerman`);
+    if (independentSentences > 0) parts.push(`${independentSentences} kalimat tanpa petunjuk`);
+    parts.push(activeDays === 1 ? 'dalam satu hari' : `dalam ${activeDays} hari`);
+    return `${parts.join(', ')}.`;
+  }
   if (episodes === 0) {
     return 'لم نسجّل جلسة في آخر سبعة أيام — مشهد واحد اليوم يعيد تشغيل الأسبوع.';
   }

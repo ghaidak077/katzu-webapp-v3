@@ -4,6 +4,7 @@ import { Check, Edit2, Sparkles, Trash2, X } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { GOAL_COPY, goalCopy } from '@/lib/onboarding/preferences';
 import { useLanguage } from '@/lib/i18n/LanguageProvider';
+import type { UiStringKey } from '@/lib/i18n/strings';
 import type { LearnerGoal } from '@/types/models';
 import {
   clearPersonalFact,
@@ -20,6 +21,20 @@ import {
  * every value can be corrected, and every value can be deleted. Nothing on this
  * card comes from the server, and nothing leaves the device.
  */
+const FACT_LABEL_KEY: Record<PersonalFactKind, UiStringKey> = {
+  name: 'facts.name',
+  city: 'facts.city',
+  job: 'facts.job',
+  goal: 'facts.goal',
+};
+
+const FACT_EMPTY_KEY: Record<PersonalFactKind, UiStringKey> = {
+  name: 'facts.emptyName',
+  city: 'facts.emptyCity',
+  job: 'facts.emptyJob',
+  goal: 'facts.emptyGoal',
+};
+
 export const PersonalFactsCard: React.FC = () => {
   const { t, uiLanguage } = useLanguage();
   const facts = useLiveQuery(() => readPersonalFacts(), [], null);
@@ -68,7 +83,7 @@ export const PersonalFactsCard: React.FC = () => {
               <div className="flex items-center gap-2">
                 {fact.kind === 'goal' ? (
                   <select
-                    aria-label={fact.labelAr}
+                    aria-label={t(FACT_LABEL_KEY[fact.kind])}
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
                     className="min-w-0 flex-1 rounded-lg bg-surface-base border border-border-subtle px-2 py-1.5 text-xs font-arabic text-text-primary"
@@ -82,7 +97,7 @@ export const PersonalFactsCard: React.FC = () => {
                   </select>
                 ) : (
                   <input
-                    aria-label={fact.labelAr}
+                    aria-label={t(FACT_LABEL_KEY[fact.kind])}
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
                     maxLength={60}
@@ -109,21 +124,21 @@ export const PersonalFactsCard: React.FC = () => {
             ) : (
               <div className="flex items-center justify-between gap-2">
                 <span className="min-w-0">
-                  <span className="block text-micro font-arabic text-text-muted">{fact.labelAr}</span>
+                  <span className="block text-micro font-arabic text-text-muted">{t(FACT_LABEL_KEY[fact.kind])}</span>
                   <span
                     dir={fact.kind === 'name' || fact.kind === 'city' || fact.kind === 'job' ? 'auto' : 'rtl'}
                     className="block truncate text-xs font-arabic text-text-primary"
                   >
                     {fact.kind === 'goal' && fact.value
                       ? goalCopy(fact.value as LearnerGoal, uiLanguage).labelAr
-                      : fact.value ?? fact.placeholderAr}
+                      : fact.value ?? t(FACT_EMPTY_KEY[fact.kind])}
                   </span>
                 </span>
                 <span className="flex shrink-0 items-center">
                   <button
                     type="button"
                     onClick={() => startEdit(fact)}
-                    aria-label={t('facts.edit', { label: fact.labelAr })}
+                    aria-label={t('facts.edit', { label: t(FACT_LABEL_KEY[fact.kind]) })}
                     className="rounded-full p-1.5 text-text-muted pointer-hover:text-primary transition-colors"
                   >
                     <Edit2 className="w-3.5 h-3.5" />
@@ -131,7 +146,7 @@ export const PersonalFactsCard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void remove(fact.kind)}
-                    aria-label={t('facts.remove', { label: fact.labelAr })}
+                    aria-label={t('facts.remove', { label: t(FACT_LABEL_KEY[fact.kind]) })}
                     disabled={!fact.value}
                     className="rounded-full p-1.5 text-text-muted pointer-hover:text-status-error transition-colors disabled:opacity-30"
                   >

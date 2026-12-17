@@ -1500,8 +1500,8 @@ const ExamResultCard: React.FC<{ card: ExamCard; firstName?: string; scenarioTit
   sentencesSpoken = 0,
   independentSentences = 0,
 }) => {
-  const { t } = useLanguage();
-  const shareUrl = useExamShareImage({ firstName, scenarioTitle, sentencesSpoken, independentSentences });
+  const { t, uiLanguage } = useLanguage();
+  const shareUrl = useExamShareImage({ firstName, scenarioTitle, sentencesSpoken, independentSentences, language: uiLanguage });
 
   const handleShare = useCallback(async () => {
     if (!shareUrl) return;

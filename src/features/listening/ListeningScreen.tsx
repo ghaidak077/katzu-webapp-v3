@@ -189,7 +189,7 @@ export const ListeningScreen: React.FC<ListeningScreenProps> = ({ onBack }) => {
             {t('listening.tally', { total: index, correct: tally.correct, close: tally.close })}
           </p>
           <p className="text-micro text-text-muted font-arabic mb-4 leading-relaxed">
-            {describeDrillResult(tally.correct, index)}
+            {describeDrillResult(tally.correct, index, uiLanguage)}
           </p>
           <Button className="w-full" onClick={onBack}>
             <ArrowLeft className="w-4 h-4" /> {t('listening.back')}

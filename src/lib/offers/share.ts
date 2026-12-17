@@ -13,6 +13,8 @@
  * else — and it can be removed from the link without losing the share.
  */
 
+import type { UiLanguage } from '@/lib/i18n/languages';
+
 export interface ShareInput {
   /** The app's own origin, e.g. `https://katzu-webapp-v3.pages.dev`. */
   appUrl: string;
@@ -46,9 +48,28 @@ export function buildShareLink({ appUrl, referralCode }: ShareInput): string {
  * Short enough for a chat app and honest enough for a screenshot: the estimate is
  * named a practice estimate in the same sentence it appears in.
  */
-export function buildShareText({ estimate, headlineAr, level }: ShareInput): string {
+export function buildShareText({ estimate, headlineAr, level }: ShareInput, language: UiLanguage = 'ar'): string {
   const band = level ? ` (${level})` : '';
-  if (typeof estimate === 'number' && Number.isFinite(estimate)) {
+  const hasEstimate = typeof estimate === 'number' && Number.isFinite(estimate);
+  if (language === 'en') {
+    if (hasEstimate) {
+      return (
+        `I practised German Sprechen${band} — a practice estimate of ${estimate} out of 100. ` +
+        'This is an estimate from practice in the app, not an official score. Katzu.'
+      );
+    }
+    return String(headlineAr || 'I practised German conversation with Katzu');
+  }
+  if (language === 'id') {
+    if (hasEstimate) {
+      return (
+        `Saya berlatih German Sprechen${band} — perkiraan latihan ${estimate} dari 100. ` +
+        'Ini perkiraan dari latihan di aplikasi, bukan nilai resmi. Katzu.'
+      );
+    }
+    return String(headlineAr || 'Saya berlatih percakapan bahasa Jerman dengan Katzu');
+  }
+  if (hasEstimate) {
     return (
       `تدربت على German Sprechen${band} — تقدير تدريبي ${estimate} من 100. ` +
       'هذا تقدير من التدريب في التطبيق، وليس درجة رسمية. Katzu.'

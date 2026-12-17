@@ -132,6 +132,7 @@ export const GuidedPracticeScreen: React.FC<GuidedPracticeScreenProps> = ({
   // The browser's own speech API is gone from the app — it recorded nothing on
   // Android and it plays a system chime no page can mute.
   const voice = useVoiceCapture({
+    language: uiLanguage,
     onTranscript: (transcript) => {
       setHeardText(transcript);
       if (!practice.listening) return;
@@ -517,7 +518,7 @@ export const GuidedPracticeScreen: React.FC<GuidedPracticeScreenProps> = ({
                         // happens once recording is under way), so discarding the
                         // return value made a denied tap look like a dead button.
                         void voice.start().then((failure) => {
-                          if (failure) setMicError(voiceStartFailureMessageAr(failure));
+                          if (failure) setMicError(voiceStartFailureMessageAr(failure, uiLanguage));
                         });
                       }}
                     >

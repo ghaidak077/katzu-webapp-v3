@@ -1,4 +1,5 @@
 import { arCount } from '@/lib/i18n/arabicCount';
+import type { UiLanguage } from '@/lib/i18n/languages';
 
 /**
  * B3: what a paying learner is told before their month runs out.
@@ -52,10 +53,19 @@ export function expiryNoticeAr(
   expiresAt: string | null | undefined,
   isActive: boolean,
   now: number = Date.now(),
+  language: UiLanguage = 'ar',
 ): string | null {
   if (!isActive) return null;
   const days = daysUntilExpiry(expiresAt, now);
   if (days === null || days < 0 || days > EXPIRY_WARN_DAYS) return null;
+  if (language === 'en') {
+    if (days === 0) return 'Your subscription ends today — renew with a new code to keep conversations open.';
+    return `Your subscription ends in ${days} ${days === 1 ? 'day' : 'days'} — renew with a new code to keep conversations open.`;
+  }
+  if (language === 'id') {
+    if (days === 0) return 'Langgananmu berakhir hari ini — perpanjang dengan kode baru agar percakapan tetap terbuka.';
+    return `Langgananmu berakhir dalam ${days} hari — perpanjang dengan kode baru agar percakapan tetap terbuka.`;
+  }
   if (days === 0) {
     return 'ينتهي اشتراكك اليوم — جدّد بكود جديد لتبقى المحادثات مفتوحة.';
   }

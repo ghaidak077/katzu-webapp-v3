@@ -286,7 +286,7 @@ const MockResultScreen: React.FC<{
       .then((info) => info?.referral_code || null)
       .catch(() => null);
     const link = buildShareLink({ appUrl, referralCode });
-    const text = `${buildShareText({ appUrl, referralCode, estimate: estimate.score, level: 'B1' })} ${link}`.trim();
+    const text = `${buildShareText({ appUrl, referralCode, estimate: estimate.score, level: 'B1' }, uiLanguage)} ${link}`.trim();
     track('share_click', { kind: 'mock_result', source: referralCode ? 'referral' : 'plain' });
     try {
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {

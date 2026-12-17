@@ -19,6 +19,7 @@ import {
   type VoiceMode,
 } from './nativeSpeech';
 import { workerClient } from '@/lib/api/workerClient';
+import type { UiLanguage } from '@/lib/i18n/languages';
 
 /**
  * Speaking, for the device the learner actually holds.
@@ -66,6 +67,8 @@ export interface VoiceCaptureOptions {
   transcribe?: (audio: { base64: string; mime: string }) => Promise<{ text: string }>;
   /** Hard ceiling on one recording. See `MAX_RECORDING_MS`. */
   maxDurationMs?: number;
+  /** UI language for the failure messages passed to `onFailure`. */
+  language?: UiLanguage;
 }
 
 /** A sentence, not a monologue: 20s of German holds a full A1–B2 answer. */
@@ -98,11 +101,57 @@ export const UNSUPPORTED_MESSAGE_AR =
  * screen that shows a message shows this one, so the wording cannot drift between
  * the conversation, the practice screen and the public demo.
  */
-export function voiceStartFailureMessageAr(failure: VoiceCaptureFailure): string {
-  if (failure === 'denied') return MIC_PERMISSION_MESSAGE_AR;
-  if (failure === 'unsupported') return UNSUPPORTED_MESSAGE_AR;
-  if (failure === 'empty') return UNUSABLE_TRANSCRIPT_MESSAGE_AR;
-  return RECORDING_FAILED_MESSAGE_AR;
+export type VoiceMessageKind =
+  | 'mic_permission'
+  | 'unusable'
+  | 'recording_failed'
+  | 'too_long'
+  | 'transcribe_failed'
+  | 'unsupported';
+
+const VOICE_MESSAGES: Record<VoiceMessageKind, Record<UiLanguage, string>> = {
+  mic_permission: {
+    ar: MIC_PERMISSION_MESSAGE_AR,
+    en: 'Microphone access is blocked. Allow it in your browser settings and try again, or type your sentence — typing always works.',
+    id: 'Akses mikrofon diblokir. Izinkan di pengaturan browser lalu coba lagi, atau ketik kalimatmu — mengetik selalu bisa.',
+  },
+  unusable: {
+    ar: UNUSABLE_TRANSCRIPT_MESSAGE_AR,
+    en: 'We did not hear a clear sentence. Speak again and keep the microphone close — or type your sentence, it always works.',
+    id: 'Kami tidak mendengar kalimat yang jelas. Bicara lagi dan dekatkan mikrofon — atau ketik kalimatmu, itu selalu bisa.',
+  },
+  recording_failed: {
+    ar: RECORDING_FAILED_MESSAGE_AR,
+    en: 'We could not prepare the recording in this browser. You can type in German — the result is the same.',
+    id: 'Rekaman tidak bisa disiapkan di browser ini. Kamu bisa mengetik dalam bahasa Jerman — hasilnya sama.',
+  },
+  too_long: {
+    ar: TOO_LONG_MESSAGE_AR,
+    en: 'The recording is longer than allowed. Record one short sentence.',
+    id: 'Rekaman lebih panjang dari yang diizinkan. Rekam satu kalimat pendek.',
+  },
+  transcribe_failed: {
+    ar: TRANSCRIBE_FAILED_MESSAGE_AR,
+    en: 'We could not recognise your voice now. Try again, or type your sentence in German — the result is the same.',
+    id: 'Suaramu tidak bisa dikenali sekarang. Coba lagi, atau ketik kalimatmu dalam bahasa Jerman — hasilnya sama.',
+  },
+  unsupported: {
+    ar: UNSUPPORTED_MESSAGE_AR,
+    en: 'This browser cannot record audio. Type your sentence in German — the result is the same.',
+    id: 'Browser ini tidak bisa merekam suara. Ketik kalimatmu dalam bahasa Jerman — hasilnya sama.',
+  },
+};
+
+/** A voice failure line in the learner's UI language. */
+export function voiceMessage(kind: VoiceMessageKind, language: UiLanguage = 'ar'): string {
+  return VOICE_MESSAGES[kind][language] ?? VOICE_MESSAGES[kind].ar;
+}
+
+export function voiceStartFailureMessageAr(failure: VoiceCaptureFailure, language: UiLanguage = 'ar'): string {
+  if (failure === 'denied') return voiceMessage('mic_permission', language);
+  if (failure === 'unsupported') return voiceMessage('unsupported', language);
+  if (failure === 'empty') return voiceMessage('unusable', language);
+  return voiceMessage('recording_failed', language);
 }
 
 export interface StopDecisionInput {
@@ -233,6 +282,7 @@ export function useVoiceCapture(options: VoiceCaptureOptions): UseVoiceCaptureRe
   // Options through a ref: a re-render must never restart a recording.
   const optionsRef = useRef(options);
   optionsRef.current = options;
+  const language = () => optionsRef.current.language ?? 'ar';
 
   useEffect(() => {
     // A platform recogniser that exists is enough on its own: the recorder path is
@@ -253,7 +303,7 @@ export function useVoiceCapture(options: VoiceCaptureOptions): UseVoiceCaptureRe
 
   const transcribe = useCallback(async (base64: string, mime: string) => {
     if (base64.length > MAX_ENCODED_CHARS) {
-      optionsRef.current.onFailure('failed', TOO_LONG_MESSAGE_AR);
+      optionsRef.current.onFailure('failed', voiceMessage('too_long', language()));
       return;
     }
     setIsTranscribing(true);
@@ -271,7 +321,7 @@ export function useVoiceCapture(options: VoiceCaptureOptions): UseVoiceCaptureRe
       // not a turn: sending it would spend a model call and a unit of quota to
       // grade a sentence the learner never said.
       if (!isUsableTranscript(cleaned)) {
-        optionsRef.current.onFailure('empty', UNUSABLE_TRANSCRIPT_MESSAGE_AR);
+        optionsRef.current.onFailure('empty', voiceMessage('unusable', language()));
         return;
       }
       optionsRef.current.onTranscript(cleaned);
@@ -284,7 +334,7 @@ export function useVoiceCapture(options: VoiceCaptureOptions): UseVoiceCaptureRe
       const coded = error as { message?: string; code?: string };
       optionsRef.current.onFailure(
         'failed',
-        coded?.code && coded.message ? String(coded.message) : TRANSCRIBE_FAILED_MESSAGE_AR,
+        coded?.code && coded.message ? String(coded.message) : voiceMessage('transcribe_failed', language()),
       );
     } finally {
       setIsTranscribing(false);
@@ -371,17 +421,17 @@ export function useVoiceCapture(options: VoiceCaptureOptions): UseVoiceCaptureRe
         releaseMic();
         const tooShort = elapsed < MIN_RECORDING_MS || chunks.length === 0;
         if (tooShort || reason === 'no_speech') {
-          optionsRef.current.onFailure('empty', UNUSABLE_TRANSCRIPT_MESSAGE_AR);
+          optionsRef.current.onFailure('empty', voiceMessage('unusable', language()));
           return;
         }
         void blobToBase64(new Blob(chunks, { type }))
           .then((base64) => transcribe(base64, type.split(';')[0]))
-          .catch(() => optionsRef.current.onFailure('failed', RECORDING_FAILED_MESSAGE_AR));
+          .catch(() => optionsRef.current.onFailure('failed', voiceMessage('recording_failed', language())));
       };
 
       recorder.onerror = () => {
         releaseMic();
-        optionsRef.current.onFailure('failed', RECORDING_FAILED_MESSAGE_AR);
+        optionsRef.current.onFailure('failed', voiceMessage('recording_failed', language()));
       };
 
       // Timeslice: a recorder that only emits on `stop` can emit nothing at all
@@ -451,12 +501,12 @@ export function useVoiceCapture(options: VoiceCaptureOptions): UseVoiceCaptureRe
     // The budget is gone: the engine has failed this session's allowance, so the
     // next tap will record from the start. Nothing to hand over to this time.
     if (nativeRetiredRef.current) {
-      optionsRef.current.onFailure('empty', UNUSABLE_TRANSCRIPT_MESSAGE_AR);
+      optionsRef.current.onFailure('empty', voiceMessage('unusable', language()));
       return;
     }
     const failure = await startRecorder();
     if (failure) {
-      optionsRef.current.onFailure(failure, voiceStartFailureMessageAr(failure));
+      optionsRef.current.onFailure(failure, voiceStartFailureMessageAr(failure, language()));
     }
   }, [spendFallback, startRecorder]);
 
@@ -478,7 +528,7 @@ export function useVoiceCapture(options: VoiceCaptureOptions): UseVoiceCaptureRe
         // Nothing usable is a failed attempt, not a turn — the same rule the
         // worker path applies to a transcript it could not use.
         if (!isUsableTranscript(cleaned)) {
-          optionsRef.current.onFailure('empty', UNUSABLE_TRANSCRIPT_MESSAGE_AR);
+          optionsRef.current.onFailure('empty', voiceMessage('unusable', language()));
           return;
         }
         if (requestedStop) {
@@ -506,7 +556,7 @@ export function useVoiceCapture(options: VoiceCaptureOptions): UseVoiceCaptureRe
           return;
         }
         if (verdict.failure) {
-          optionsRef.current.onFailure(verdict.failure, voiceStartFailureMessageAr(verdict.failure));
+          optionsRef.current.onFailure(verdict.failure, voiceStartFailureMessageAr(verdict.failure, language()));
         }
       },
     });

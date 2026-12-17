@@ -8,6 +8,12 @@ import {
 } from '../src/lib/i18n/contentTranslation';
 import { generateQuizQuestions } from '../src/lib/utils/quizGenerator';
 import type { StarterPhraseEntity, VocabularyEntity } from '../src/types/models';
+import { describeDrillResult } from '../src/lib/listening/drill';
+import { buildWeeklyRecap } from '../src/lib/journey/weeklyRecap';
+import { expiryNoticeAr } from '../src/lib/entitlement/expiry';
+import { correctionNoteAr } from '../src/lib/conversation/germanChecker';
+import { voiceStartFailureMessageAr } from '../src/lib/audio/useVoiceCapture';
+import { buildShareText } from '../src/lib/offers/share';
 
 const scenarios = [
   { id: INTRO_SCENARIO_ID, title_de: 'Am Flughafen', title_ar: 'في المطار', category: 'travel' },
@@ -108,5 +114,60 @@ describe('grammar content in each UI language', () => {
     expect(grammarExample(row, 'ar')).toBe('مثال عربي');
     expect(grammarExample(row, 'en')).toBe('English example');
     expect(grammarExample({ ...row, example_en: '' }, 'en')).toBe('');
+  });
+});
+
+describe('shared helper text in each UI language', () => {
+  const arabic = /[\u0600-\u06FF]/;
+
+  it('describes a listening drill result in English and Indonesian', () => {
+    for (const language of ['en', 'id'] as const) {
+      for (const [correct, total] of [[0, 0], [8, 8], [6, 8], [4, 8], [1, 8]] as const) {
+        const line = describeDrillResult(correct, total, language);
+        expect(line.length).toBeGreaterThan(10);
+        expect(line).not.toMatch(arabic);
+      }
+    }
+    expect(describeDrillResult(8, 8, 'ar')).toMatch(arabic);
+  });
+
+  it('writes the weekly recap and expiry notice in English and Indonesian', () => {
+    const now = Date.UTC(2026, 11, 16);
+    const sessions = [
+      { scenarioTitle: 'Im Café', durationSeconds: 600, timestamp: now - 1000, independentSentences: 2 },
+      { scenarioTitle: 'Im Café', durationSeconds: 300, timestamp: now - 2000, independentSentences: 1 },
+    ];
+    for (const language of ['en', 'id'] as const) {
+      const recap = buildWeeklyRecap(sessions, now, language);
+      expect(recap.headlineAr).not.toMatch(arabic);
+      expect(recap.headlineAr).toContain('2');
+      expect(buildWeeklyRecap([], now, language).headlineAr).not.toMatch(arabic);
+      const expiry = expiryNoticeAr(new Date(now + 3 * 86400000).toISOString(), true, now, language);
+      expect(expiry).not.toBeNull();
+      expect(expiry).not.toMatch(arabic);
+      expect(expiry).toContain('3');
+    }
+    expect(buildWeeklyRecap(sessions, now, 'ar').headlineAr).toMatch(arabic);
+    expect(expiryNoticeAr(new Date(now + 3 * 86400000).toISOString(), true, now, 'ar')).toMatch(arabic);
+  });
+
+  it('writes correction notes and voice errors in English and Indonesian', () => {
+    for (const language of ['en', 'id'] as const) {
+      expect(correctionNoteAr(1, language)).not.toMatch(arabic);
+      expect(correctionNoteAr(3, language)).not.toMatch(arabic);
+      for (const failure of ['denied', 'unsupported', 'empty', 'failed'] as const) {
+        expect(voiceStartFailureMessageAr(failure, language)).not.toMatch(arabic);
+      }
+    }
+  });
+
+  it('builds share text in English and Indonesian', () => {
+    for (const language of ['en', 'id'] as const) {
+      const withScore = buildShareText({ appUrl: 'https://katzuai.com', estimate: 72, level: 'B1' }, language);
+      const withoutScore = buildShareText({ appUrl: 'https://katzuai.com' }, language);
+      expect(withScore).not.toMatch(arabic);
+      expect(withScore).toContain('72');
+      expect(withoutScore).not.toMatch(arabic);
+    }
   });
 });
